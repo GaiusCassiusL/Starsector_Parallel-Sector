@@ -176,6 +176,16 @@ def chain():
                     "Verified com/fs/starfarer/campaign/CampaignEngine", "Verified com/fs/starfarer/api/impl/campaign/terrain/HyperspaceAutomaton")):
                 raise RuntimeError("Unexpected campaign defaults")
     if args.pack:
+        for profile in ("balanced-shadow","balanced"):
+            text=execute("batches-"+profile,[*opens,"--enable-native-access=ALL-UNNAMED",
+                "-Djava.library.path=../mikohime/windows",*agents,*option(profile),
+                "-javaagent:../"+spp+"/agent/StarsectorPrepatcherAgent.jar",
+                "-Dcom.fs.starfarer.settings.paths.mods=../mods","-Dcom.fs.starfarer.settings.paths.saves=../saves",
+                "-Dcom.fs.starfarer.settings.paths.logs=.","-cp",classpath,"BatchTest"],dest)
+            if "Batch predictions OK" not in text or not all("Verified com/fs/starfarer/"+n in text
+                    for n in ("campaign/rules/Memory","loading/specs/HullVariantSpec","campaign/CircularOrbit",
+                              "campaign/CampaignEngine","prototype/Utils","combat/E/G","combat/E/A")):
+                raise RuntimeError("Incomplete batch checks")
         for mode in ("fleet-shadow","fleet","fault"):
             profile="fleet-shadow" if mode=="fault" else mode
             label="FleetSafety" if mode=="fault" else "search-"+mode
@@ -302,8 +312,10 @@ if args.pack:
 if args.chain:
     chain()
 if args.pack:
-    for mode in ("mod-shadow","mod-experiment"):
+    for mode in ("mod-shadow","mod-experiment","balanced-shadow","balanced"):
         text=run("ModTest",mode,fixture)
+        if mode=="balanced-shadow" and not re.search(r"Direct market reads=[1-9]\d*",text):
+            raise RuntimeError("No direct market reads in validation")
         if ("Demand oracle OK" not in text or "Fleet oracle OK" not in text or "Wrapped list OK" not in text or
                 "Verified roiderUnion/hullmods/PhasenetTowScriptAdder" not in text or
                 "Verified data/kaysaar/aotd/tot/events/AoTDTradeDemandEvent" not in text):

@@ -36,6 +36,9 @@ final class Hooks implements ClassFileTransformer {
                 || AUTO.equals(name) && (Weather.enabled || Agent.profile) || MISC.equals(name) && Angles.enabled
                 || ENGINE.equals(name) && SystemNames.enabled || GRID.equals(name) && CandidateSet.enabled
                 || MARKET.equals(name) && MarketLists.enabled
+                || HotLoops.enabled && (name.equals(HotLoops.MEMORY) || name.equals(HotLoops.VARIANT))
+                || OrbitBatch.enabled && (name.equals(ORBIT) || name.equals(UTILS) || name.equals(ENGINE))
+                || CombatBatch.enabled && (name.equals(CombatHooks.SCAN) || name.equals(CombatHooks.SPACE))
                 || FACTIONS.equals(name) && RelationKeys.enabled
                 || SYNC.equals(name) && FramePacing.enabled
                 || FleetSearch.enabled && (TACTICAL.equals(name) || FLEET.equals(name) || ENTITY.equals(name) || UTILS.equals(name))
@@ -64,8 +67,8 @@ final class Hooks implements ClassFileTransformer {
                 case DemandSources.BASE -> {DemandSources.baseKnown=true;return null;}
                 case DemandSources.TEMP -> {DemandSources.tempKnown=true;return null;}
                 case DemandSources.DATA -> {DemandSources.verified=new java.lang.ref.WeakReference<>(loader);return null;}
-                case ORBIT -> { Agent.circularKnown=true; return null; }
-                case UTILS -> { FleetSearch.knownMath=true; return null; }
+                case ORBIT -> { Agent.circularKnown=true; if(!OrbitBatch.enabled) return null; }
+                case UTILS -> { FleetSearch.knownMath=true; if(!OrbitBatch.enabled) return null; }
                 case FLEET -> { FleetSearch.knownFleet=true; if(!Agent.profile) return null; }
                 case FLEET_ORBIT -> { Agent.fleetOrbitKnown=true; return null; }
                 case FleetViews.BASE -> { FleetViews.knownBase=true; return null; }
@@ -79,6 +82,12 @@ final class Hooks implements ClassFileTransformer {
                 case AUTO -> weather(cf,model);
                 case MISC -> angles(cf,model);
                 case GRID -> grid(cf,model);
+                case HotLoops.MEMORY -> HotLoops.memory(cf,model);
+                case HotLoops.VARIANT -> HotLoops.variant(cf,model);
+                case ORBIT -> OrbitHooks.step(cf,model);
+                case UTILS -> OrbitHooks.math(cf,model);
+                case CombatHooks.SCAN -> CombatHooks.scan(cf,model);
+                case CombatHooks.SPACE -> CombatHooks.grid(cf,model);
                 case MARKET -> marketLists(cf,model);
                 case FACTIONS -> relationKeys(cf,model);
                 case SYNC -> framePacing(cf,model);
@@ -98,8 +107,9 @@ final class Hooks implements ClassFileTransformer {
                 case FleetViews.REPO -> repository(cf,model);
                 case TRADE -> demandSources(cf,model);
                 case ENGINE -> {
-                    if (!SystemNames.enabled) yield timers(cf,model,name);
-                    var updated=names(cf,model);
+                    if (!SystemNames.enabled && !OrbitBatch.enabled) yield timers(cf,model,name);
+                    var updated=SystemNames.enabled ? names(cf,model) : bytes;
+                    if(OrbitBatch.enabled)updated=OrbitHooks.frame(cf,cf.parse(updated));
                     yield Agent.profile ? timers(cf,cf.parse(updated),name) : updated;
                 }
                 default -> timers(cf,model,name);
@@ -109,6 +119,11 @@ final class Hooks implements ClassFileTransformer {
             if (!problems.isEmpty()) throw new IllegalStateException(problems.getFirst());
             if(name.equals(FleetViews.REPO)) FleetViews.repositoryHook=true;
             if(name.equals(ENTITY) && FleetSearch.enabled) FleetSearch.knownEntity=true;
+            if(name.equals(UTILS))OrbitBatch.mathKnown=true;
+            if(name.equals(ENGINE))OrbitBatch.engineKnown=true;
+            if(name.equals(ORBIT))OrbitBatch.orbitKnown=true;
+            if(name.equals(CombatHooks.SCAN))CombatBatch.scanKnown=true;
+            if(name.equals(CombatHooks.SPACE))CombatBatch.gridKnown=true;
             Agent.log("Verified "+name+" "+bytes.length+" -> "+result.length);
             return result;
         } catch (Throwable e) {

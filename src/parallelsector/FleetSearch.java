@@ -1,6 +1,7 @@
 package parallelsector;
 
 import java.lang.invoke.*;
+import java.lang.ref.WeakReference;
 import java.util.*;
 import java.util.concurrent.atomic.*;
 import java.util.concurrent.locks.LockSupport;
@@ -46,10 +47,50 @@ public final class FleetSearch {
         final float[] radius=new float[CAP],range=new float[CAP];
         Access access;
         boolean active,armed;
+        final Hint[] hints=new Hint[2048];
+        Hint predicted;
+        long early,reused;
         int cursor,index=-1;
         long submitted,pairs,busy,small,unsupported,late,miss,hits,checked,accepted,excluded,mismatches;
         State() { Arrays.fill(range,Float.NaN); }
     }
+    private record Hint(WeakReference<Object> observer,WeakReference<List<?>> list) {}
+    private static int bucket(Object observer) {return System.identityHashCode(observer)&2047;}
+
+    // The interval gate opens before ability, terrain, avoidance and memory callbacks.
+    // A past ArrayList is a hint only. Require the exact list again at the real lookup.
+    public static void early(Object observer) {
+        if(!enabled || owner.get()!=Thread.currentThread())return;
+        State s=state;
+        s.predicted=null;
+        Hint hint=s.hints[bucket(observer)];
+        if(hint==null || !hint.observer.refersTo(observer))return;
+        List<?> list=hint.list.get();
+        if(list==null || list.size()<minimum)return;
+        begin(list,observer);
+        if(s.active) {s.predicted=hint;s.early++;}
+    }
+
+    public static void actual(List<?> list,Object observer) {
+        if(!enabled)return;
+        if(owner.get()==Thread.currentThread()) {
+            State s=state;
+            Hint predicted=s.predicted;
+            s.predicted=null;
+            if(predicted!=null && predicted.observer.refersTo(observer) && predicted.list.refersTo(list) && s.active) {
+                s.reused++;
+                return;
+            }
+        }
+        begin(list,observer);
+        if(owner.get()==Thread.currentThread() && state.active) {
+            int i=bucket(observer);
+            Hint old=state.hints[i];
+            if(old==null || !old.observer.refersTo(observer) || !old.list.refersTo(list))
+                state.hints[i]=new Hint(new WeakReference<>(observer),new WeakReference<>(list));
+        }
+    }
+
     private record Access(Class<?> fleet, Class<?> vector, VarHandle loc, VarHandle x, VarHandle y) {
         static Access resolve() throws ReflectiveOperationException {
             ClassLoader loader=FleetSearch.class.getClassLoader();
@@ -220,6 +261,7 @@ public final class FleetSearch {
 
     private static void report() {
         State s=state;
+        Agent.log("Tactical lookahead early="+s.early+" reused="+s.reused);
         Agent.log("Fleet search submitted="+s.submitted+" completed="+completed+" pairs="+s.pairs+
             " busy="+s.busy+" small="+s.small+" unsupported="+s.unsupported+" late="+s.late+
             " stale="+s.miss+" hits="+s.hits+" checked="+s.checked+" accepted="+s.accepted+

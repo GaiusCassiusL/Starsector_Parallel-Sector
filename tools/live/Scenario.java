@@ -14,6 +14,10 @@ import static java.lang.constant.ConstantDescs.*;
 public class Scenario implements ClassFileTransformer {
     static final Set<String> inspected=Set.of("com/fs/starfarer/campaign/StarSystem",
         "com/genir/renderer/overrides/Sync",
+        "com/fs/starfarer/combat/E/A","com/fs/starfarer/combat/E/G","com/fs/starfarer/combat/entities/BallisticProjectile",
+        "com/fs/starfarer/combat/entities/BaseEntity","com/fs/starfarer/combat/entities/MovingRay",
+        "com/fs/starfarer/loading/specs/HullVariantSpec","com/fs/starfarer/loading/SpecStore",
+        "com/fs/starfarer/prototype/Utils","com/fs/starfarer/campaign/CampaignClock",
         "com/fs/starfarer/campaign/BaseLocation","com/fs/starfarer/campaign/BaseCampaignEntity",
         "com/fs/starfarer/campaign/FactionManager","com/fs/starfarer/campaign/Faction",
         "com/fs/starfarer/campaign/CircularOrbit","com/fs/starfarer/campaign/CircularFleetOrbit",

@@ -8,6 +8,7 @@ param(
     [switch]$NoGameplayMods,
     [switch]$VanillaCampaign,
     [switch]$ArchivedPaced,
+    [switch]$Archived05,
     [switch]$Crossover,
     [switch]$Jfr
 )
@@ -73,6 +74,13 @@ if ($ArchivedPaced) {
     $agentJar=Join-Path $project 'work\cpureview\previous.jar'
     if ((Get-FileHash -LiteralPath $agentJar -Algorithm SHA256).Hash -ne '860dd42cc4401590e924f14b1e7b4c0446968c54bf150b03dd4d816d7310cfac') {
         throw 'Expected archived Parallel Sector 0.4.0 jar'
+    }
+}
+if ($Archived05) {
+    if ($Profile -cne 'paced' -or $ArchivedPaced) {throw 'Choose one archived paced build'}
+    $agentJar=Join-Path $project 'work\r6\previous.jar'
+    if ((Get-FileHash -LiteralPath $agentJar -Algorithm SHA256).Hash -ne '2492d3f5c3109d15367000d5aff81dbd22617859148962858f040ebab384670f') {
+        throw 'Expected archived Parallel Sector 0.5.0 jar'
     }
 }
 $lines=@(

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 · 2027-01-01 · Campaign and combat batches
+
+* Added bounded numerical workers for circular orbit directions and projectile, collision and target grid bounds. Kept movement, decisions, mod callbacks and damage on the game thread.
+* Added separate histories for the current location and the sixty distant campaign groups. The optional tactical scan now issues work earlier and verifies the observer and list again on use.
+* Reduced repeated demand-source, memory and hull modification lookups in the pinned RC10 paths.
+* Added an optional high-resolution wait for the Fast Rendering limiter on 64-bit Windows, with the existing adaptive path as fallback.
+* Added balanced and combat configurations with matching validation profiles, engine fixtures and [measurement details](docs/BATCHES.md). The default properties remain unchanged.
+
 ## 0.5.0 · 2027-01-01 · Tactical fleet worker
 
 * Added opt-in fleet.properties and fleet-shadow.properties for the RC10 tactical proximity scan. The previous profiles retain their existing settings.

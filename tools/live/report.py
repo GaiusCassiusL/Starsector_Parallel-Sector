@@ -14,7 +14,11 @@ paced=audited and source.name=="PacedFPS.csv"
 final=audited and source.name=="FinalFPS.csv"
 fast=audited and source.name in ("FastFPS.csv","FinalFPS.csv")
 fleet=audited and source.name=="FleetFPS.csv"
-current=audited and (fleet or paced or fast or source.name=="ReleaseFPS.csv")
+balanced=audited and source.name=="BalancedFPS.csv"
+battle=audited and source.name=="CombatBatchFPS.csv"
+release6=balanced or battle
+stop=70 if battle else 165 if accelerated else 130
+current=audited and (release6 or fleet or paced or fast or source.name=="ReleaseFPS.csv")
 if len(sys.argv) not in (3,4): raise ValueError("Usage: report.py measurements.csv output.html [builds.csv]")
 with source.open(encoding="utf-8") as stream:
     rows=list(csv.DictReader(stream))
@@ -26,6 +30,9 @@ if audited:
     if current:profile="fleet" if fleet else "paced" if final else "fast" if fast else "next"
     prefix="rev-" if accelerated else "normal-"
     if current:prefix="r5-" if fleet else "r4-"
+    if release6:
+        profile="combat" if battle else "balanced"
+        prefix="r6-battle-" if battle else "r6-"
     refs=[r["agent_sha256"] for r in builds if r["profile"]==profile]
     if len(set(refs))!=1 or not re.fullmatch("[0-9a-f]{64}",refs[0]):
         raise ValueError("Mixed or missing campaign build")
@@ -41,7 +48,12 @@ if audited:
             profiles={"a":"paced","o":"original","b":"fleet"}
             if any(r["profile"]=="paced" and r["agent_sha256"]!="860dd42cc4401590e924f14b1e7b4c0446968c54bf150b03dd4d816d7310cfac" for r in builds):
                 raise ValueError("Unexpected 0.4.0 control")
-        if any(not re.fullmatch(prefix+r"[a-z][1-9]\d*",r["trial"]) or r["profile"]!=profiles.get(r["trial"][3]) for r in builds):
+        if balanced:
+            profiles={"a":"paced","b":"balanced","o":"original"}
+            if any(r["profile"]=="paced" and r["agent_sha256"]!="2492d3f5c3109d15367000d5aff81dbd22617859148962858f040ebab384670f" for r in builds):
+                raise ValueError("Unexpected 0.5.0 control")
+        if battle:profiles={"a":"original","b":"combat"}
+        if any(not re.fullmatch(prefix+r"[a-z][1-9]\d*",r["trial"]) or r["profile"]!=profiles.get(r["trial"][len(prefix)]) for r in builds):
             raise ValueError("Unexpected release configuration")
         if len(set(r["harness_sha256"] for r in builds))!=1:
             raise ValueError("Different benchmark harnesses")
@@ -53,6 +65,8 @@ if audited:
     if fast:names={"a":"No Parallel Sector","b":"0.4.0 fast"}
     if final:names={"a":"No Parallel Sector","b":"0.4.0 paced"}
     if fleet:names={"a":"No Parallel Sector","c":"0.4.0 paced","b":"0.5.0 fleet"}
+    if balanced:names={"a":"No Parallel Sector","c":"0.5.0 paced","b":"0.6.0 balanced"}
+    if battle:names={"a":"No Parallel Sector","b":"0.6.0 combat"}
 colors={"a":"#667489","b":"#007967","c":"#b84e17","d":"#6842a4"}
 markers={"a":"circle","b":"square","c":"diamond","d":"triangle"}
 trials={}
@@ -61,15 +75,16 @@ for row in rows:
     key=row["trial"]
     if not re.fullmatch(prefix+r"[abconph][1-9]\d*" if audited else r"rate-[abc][1-9]\d*",key): raise ValueError(key)
     i,j=int(row["from_s"]),int(row["to_s"])
-    if (i,j)==(10,165 if accelerated else 130):
-        if key in trials or int(row["paused_samples"])!=0:raise ValueError("Check trial "+key)
+    if (i,j)==(10,stop):
+        if key in trials or not battle and int(row["paused_samples"])!=0:raise ValueError("Check trial "+key)
         trials[key]=row
-    elif j-i==10 and 10<=i<(160 if accelerated else 130):
+    elif j-i==10 and 10<=i<(160 if accelerated else stop):
         if (key,i) in segments:raise ValueError("Duplicate segment")
         segments[key,i]=row
     else: raise ValueError("Unexpected time range")
 if audited and [r["trial"] for r in builds]!=list(trials): raise ValueError("Run IDs differ from audit")
 def group(key):
+    if battle:return key[len(prefix)]
     if final:return "b" if key[3]=="p" else "a"
     if fast:return "b" if key[3]=="h" else "a"
     if paced:return {"o":"a","n":"c","p":"b"}[key[3]]
@@ -87,7 +102,7 @@ def point(group,x,y):
     if markers[group]=="triangle":return f'<path d="M{x},{y-6}l5.5,10 -11,0z"/>'
     return f'<path d="M{x},{y-6}l6,6 -6,6 -6,-6z"/>'
 def graph(metric,title,unit):
-    steps=range(10,160 if accelerated else 130,10)
+    steps=range(10,160 if accelerated else stop,10)
     values={g:[value(g,metric,i) for i in steps] for g in names}
     peak=max(v for line in values.values() for v in line)
     scale=next(d for d in (0.1,0.2,0.5,1,2,5,10,20,25,40,50,100,200,400,500,1000) if peak<=d*6)
@@ -116,7 +131,7 @@ def summary(g):
     return f'<article style="--ink:{colors[g]}"><b>{names[g]}</b><div>{v:.1f} <small>FPS</small></div>{desc} · {count} run{"s" if count!=1 else ""}</article>'
 def row_html(key,r):
     cols=[("avg_fps",2),("low_1",2),("low_0.1",2),("mean_ms",3),("p95_ms",2),("p99_ms",2),("max_ms",1),("main_cpu_ms",3),("over_50_ms",0)]
-    return '<tr><th style="color:'+colors[group(key)]+'">'+key.split("-")[1].upper()+'</th>'+''.join(
+    return '<tr><th style="color:'+colors[group(key)]+'">'+key.split("-")[-1].upper()+'</th>'+''.join(
         f'<td>{float(r[name]):.{n}f}</td>' for name,n in cols)+'</tr>'
 metrics=[("avg_fps","Average FPS","FPS"),("low_1","1% low","FPS"),("p99_ms","p99 time","ms"),
          ("main_cpu_ms","Main thread","ms per frame"),("max_ms","Longest frame","ms")]
@@ -144,7 +159,7 @@ if audited and not accelerated:
 if accelerated:
     description=f"""<p>A keeps the installed agents. B adds Parallel Sector with asynchronous weather, system names, market lists, Roider and AoTD hooks. All B trials use the same JAR with SHA-256 beginning {refs[0][:12]}. Look at the spread between controls before interpreting a difference. See the benchmark notes for stalls and late-run sensitivity.</p>"""
     plots=plots.replace("Seconds since entering the campaign.", "Midpoints of complete ten-second windows through 160 s. The summary and table also include the final five seconds.")
-if current and not fast:
+if current and not fast and not battle:
     delta=(value("b","avg_fps")/value("c","avg_fps")-1)*100
     description=f"""<p>The new profile averaged {delta:+.2f}% compared with 0.3.0. Both use the same weather and system name optimizations. The new profile also enables faction keys, system IDs, orbit dispatch, market lists, Roider and AoTD. All candidate runs used the same JAR with SHA-256 beginning {refs[0][:12]}. The O controls omit Parallel Sector. A uses the archived release and B uses 0.4.0.</p>"""
 if paced:
@@ -157,11 +172,20 @@ if fleet:
     paired=mean(float(trials[key]["avg_fps"]) for key in ("r5-b1","r5-b2"))
     shift=(paired/value("c","avg_fps")-1)*100
     description=f"""<p>A1 and A2 use the archived 0.4.0 paced profile. B1 and B2 enable the 0.5.0 fleet worker alongside those optimizations. The average change across these pairs was {shift:+.2f}%. O1 and O2 omit Parallel Sector and bracket B3, a separate check of the whole profile. The top cards include all runs. All B trials use build {refs[0][:12]}… and keep the 240 FPS cap. The individual trials include long stalls and differ in how much time they spend waiting.</p>"""
+if balanced:
+    if len(groups["b"])!=3: raise ValueError("Expected three balanced runs")
+    first,second,third=(key[len(prefix):].upper() for key in groups["b"])
+    paired=mean(float(trials[key]["avg_fps"]) for key in groups["b"][:2])
+    shift=(paired/value("c","avg_fps")-1)*100
+    description=f"""<p>A1 and A2 use the archived paced build. {first} and {second} use the 0.6.0 balanced profile, a change of {shift:+.2f}% in the first two pairs. O1 and O2 omit Parallel Sector and bracket the additional {third} run. The cards include all seven runs. Build {refs[0][:12]}… includes a limiter change and campaign optimizations. The comparison measures their combined effect.</p>"""
+if battle:
+    plots=plots.replace("entering the campaign","starting combat")
+    description=f"""<p>The same automated battle ran with the original game configuration and with the 0.6.0 combat profile, build {refs[0][:12]}…. Both sides deploy five Eagles, five Condors and five Hammerheads. Combat includes fighters and projectiles. The limiter, compact iterator and grid worker are enabled together, and the battle evolves differently on every run.</p>"""
 description+="<p>CPU is the main thread per frame. The last column counts long frames. Lows invert the mean time of the slowest fraction of frames.</p>"
 target.write_text(f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Parallel Sector | RC10 campaign timings</title><style>{css}</style><body>
-<header>PARALLEL SECTOR  /  RC10  /  {"0.5.0" if fleet else "0.4.0" if current else "DEVELOPMENT" if accelerated else "0.3.0" if audited else "THROUGH 0.2.0"}</header><h1>{"Campaign FPS with the fleet worker" if fleet else "Normal-speed campaign with the paced profile" if final else "Normal-speed campaign with the fast profile" if fast else "Normal-speed campaign and frame pacing" if paced else "Campaign at 2× speed" if accelerated else "Normal-speed campaign" if audited else "Historical campaign frame times"}</h1>
-<p>One copied Nexerelin campaign with {330 if current else 329} enabled mods. Each run uses a fresh JVM and the same starting save. The timed window covers seconds 10–{165 if accelerated else 130}. JFR and validation are off.</p>
+<title>Parallel Sector | RC10 {"combat" if battle else "campaign"} timings</title><style>{css}</style><body>
+<header>PARALLEL SECTOR  /  RC10  /  {"0.6.0" if release6 else "0.5.0" if fleet else "0.4.0" if current else "DEVELOPMENT" if accelerated else "0.3.0" if audited else "THROUGH 0.2.0"}</header><h1>{"Combat performance" if battle else "Normal-speed campaign performance" if balanced else "Campaign FPS with the fleet worker" if fleet else "Normal-speed campaign with the paced profile" if final else "Normal-speed campaign with the fast profile" if fast else "Normal-speed campaign and frame pacing" if paced else "Campaign at 2× speed" if accelerated else "Normal-speed campaign" if audited else "Historical campaign frame times"}</h1>
+<p>{"Automated battle without gameplay mods." if battle else "One copied Nexerelin campaign with "+str(330 if current else 329)+" enabled mods."} Each run uses a fresh JVM and the same starting configuration. The timed window covers seconds 10–{stop}. JFR and validation are off.</p>
 <main>{''.join(summary(g) for g in names)}</main>
 <section><h2>How performance changed during play</h2><p>{legend}</p>
 {controls}{plots}</section>
@@ -169,4 +193,4 @@ target.write_text(f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta
 <aside><table><thead><tr><th>Run</th><th>FPS</th><th>1% low</th><th>0.1% low</th><th>Mean ms</th><th>p95 ms</th><th>p99 ms</th><th>Max ms</th><th>CPU ms</th><th>&gt;50 ms</th></tr></thead>
 <tbody>{''.join(row_html(key,r) for key,r in trials.items())}</tbody></table></aside>
 {description}</section>
-<footer>Campaign loop intervals measured before render submission. The cards show the arithmetic mean of run averages. The graph shows mean per-window statistics, so short stalls can look less pronounced. Compare individual runs as well. These are CPU-side timings on one save and machine. Other packs and battles can behave differently. <a href="{escape(source.name)}">Aggregate CSV</a></footer></body></html>""",encoding="utf-8")
+<footer>Game loop intervals measured before render submission. The cards show the arithmetic mean of run averages. The graph shows mean per-window statistics, so short stalls can look less pronounced. Compare individual runs as well. These are CPU-side timings on one machine. Other packs and battles can behave differently. <a href="{escape(source.name)}">Aggregate CSV</a></footer></body></html>""",encoding="utf-8")

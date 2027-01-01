@@ -2,7 +2,7 @@ package parallelsector;
 
 import java.util.concurrent.atomic.LongAdder;
 
-/** Keep the engine's requested 1 ms delay, even when the OS timer is coarse. */
+/** Keep the engine's requested short delays, even when the OS timer is coarse. */
 public final class FramePacing {
     static volatile boolean enabled;
     static int limit=20;
@@ -37,7 +37,13 @@ public final class FramePacing {
 
     // Instrument only the FPS limiter inside the pinned Fast Rendering Sync.sync.
     public static void delay(long millis) throws InterruptedException {
-        if(millis!=1 || !enabled) {
+        if(!enabled || millis<1 || millis>4) {
+            Thread.sleep(millis);
+            return;
+        }
+        PreciseWait timer=PreciseWait.instance;
+        if(timer!=null && timer.delay(millis)) return;
+        if(millis!=1) {
             Thread.sleep(millis);
             return;
         }
@@ -57,9 +63,13 @@ public final class FramePacing {
     }
 
     static void waitOne(long start) throws InterruptedException {
+        waitMinimum(start,MS);
+    }
+
+    static void waitMinimum(long start,long nanos) throws InterruptedException {
         do {
             if(Thread.interrupted()) throw new InterruptedException();
             Thread.onSpinWait();
-        } while(System.nanoTime()-start<MS);
+        } while(System.nanoTime()-start<nanos);
     }
 }

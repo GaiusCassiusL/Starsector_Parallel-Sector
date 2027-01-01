@@ -8,7 +8,7 @@ root=Path(__file__).resolve().parents[1]
 dist=root/"dist"
 jar=dist/"ParallelSector.jar"
 profiles={"ParallelSector","angles","campaign","grid","measured","optimized","parallel","serial","systems","validate",
-          "profile","next","next-shadow","paced","fleet","fleet-shadow","fast","previous","mod-experiment","mod-shadow","ahead","ahead-validate"}
+          "profile","next","next-shadow","balanced","balanced-shadow","combat","combat-shadow","timer","paced","fleet","fleet-shadow","fast","previous","mod-experiment","mod-shadow","ahead","ahead-validate"}
 paths={jar,root/".gitignore",root/"rc10.tsv",root/"README.md",root/"Build.java",root/"CHANGELOG.md"}
 for name in profiles:
     src=root/(name+".properties")
@@ -18,7 +18,7 @@ for name in profiles:
     paths.update([src,dst])
 for folder,patterns in {
     "src/parallelsector":["*.java"],"test":["*.java","*.ps1"],"tools":["*.java","*.py"],
-    "tools/live":["*.java","*.py","*.ps1","README.md"],"docs":["*.md"],"docs/results":["*.csv","CampaignFPS.html","AcceleratedFPS.html","NormalFPS.html","ReleaseFPS.html","PacedFPS.html","FastFPS.html","FinalFPS.html","FleetFPS.html"]
+    "tools/live":["*.java","*.py","*.ps1","README.md"],"docs":["*.md"],"docs/results":["*.csv","CampaignFPS.html","AcceleratedFPS.html","NormalFPS.html","ReleaseFPS.html","PacedFPS.html","FastFPS.html","FinalFPS.html","FleetFPS.html","BalancedFPS.html","CombatFPS.html"]
 }.items():
     for pattern in patterns:
         paths.update((root/folder).glob(pattern))
@@ -29,7 +29,7 @@ with ZipFile(jar) as agent:
             raise ValueError("Unexpected JAR entry: "+entry)
     if agent.testzip() is not None:
         raise ValueError("Corrupted agent")
-target=dist/"ParallelSector-0.5.0.zip"
+target=dist/"ParallelSector-0.6.0.zip"
 with ZipFile(target,"w",compression=ZIP_DEFLATED) as archive:
     for src in sorted(paths):
         rel=src.relative_to(root).as_posix()
