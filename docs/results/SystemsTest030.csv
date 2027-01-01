@@ -1,0 +1,7 @@
+sample,mode,systems,median_ns,p95_ns,bytes_per_lookup,digest
+0,original,500,12681.6,17589.5,25032.0,cf9cb941
+0,systems,500,1787.5,1839.5,0.0,cf9cb941
+1,systems,500,3352.7,5280.1,24.0,cf9cb941
+1,original,500,11667.6,12895.7,25032.0,cf9cb941
+2,original,500,12013.7,20236.7,25032.0,cf9cb941
+2,systems,500,1516.0,3146.9,6.3,cf9cb941

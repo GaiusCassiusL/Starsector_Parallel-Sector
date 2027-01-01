@@ -1,0 +1,6 @@
+/work/
+/build/
+/out/
+*.jfr
+*.log
+*.grid

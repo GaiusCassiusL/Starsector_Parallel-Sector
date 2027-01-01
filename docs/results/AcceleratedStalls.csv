@@ -1,0 +1,4 @@
+trial,from_s,to_s,intervals,count_over_50,total_ms_over_50,count_over_250,total_ms_over_250,count_over_500,total_ms_over_500,count_over_800,total_ms_over_800
+rev-a1,10,165,13961,21,4673.6884,6,3565.5544,4,2841.6082,2,1752.1096
+rev-b1,10,165,12192,31,6337.8543,6,4520.4229,4,3881.4509,3,3366.6894
+rev-b2,10,165,9978,64,9212.4673,7,5435.0355,7,5435.0355,2,2025.914

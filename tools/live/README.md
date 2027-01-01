@@ -1,0 +1,181 @@
+# Reproducing the live tests
+
+These files implement a **test harness**. Never add Scenario.jar to an ordinary game launch. The harness requests a mission, creates a gameplay-mod-free campaign or loads a save, advances the simulation, writes trial counters to stderr and calls System.exit in the test JVM after the timer. It can measure frames independently with Parallel Sector absent. The optional save test makes a new slot. Nothing under tools/live is linked into ParallelSector.jar.
+
+## Isolate the game
+
+Use a disposable, physical copy of the licensed RC10 installation with the relative structure work/live/starsector-core, work/live/mikohime, work/live/mods and work/live/saves. Use fresh local caches and logs. Avoid directory junctions, symbolic links and mod configurations referring to external write paths. Copy only the saves needed. Some mods have their own persistence and online version checks. Use a disposable OS account for strict isolation of external settings. Starsector's Continue destination is a Java preference outside the game. The supplied load and save helpers restore it when a change points at this copy. Check the destination manually after a crash.
+
+The Windows scripts are for the particular RC10 Mikohime layout. Review local paths and launcher flags before using them elsewhere. Under PowerShell 7 at the project root, with the bundled JDK 28 on PATH, use the following to create a fresh lab. copy.ps1 copies the core, Mikohime, mods and saves to a new directory. Allow space for the game and rebuilt caches. The script creates the required marker work/live/isolated-ps-lab. Skip the copy step if you already made and verified a disposable copy with that marker.
+
+```powershell
+$game = 'D:\Starsector\Starsector'
+$env:Path = "$game\jdk-28+29\bin;" + $env:Path
+java Build.java
+.\tools\live\copy.ps1 -Game $game
+$lab = (Resolve-Path .\work\live).Path
+$core = Join-Path $lab 'starsector-core'
+javac -cp "$core\*" -d work/scenario tools/live/*.java
+Set-Content -Encoding ascii work/scenario.mf 'Premain-Class: benchmark.Scenario'
+jar cfm "$core\Scenario.jar" work/scenario.mf -C work/scenario benchmark
+```
+
+## Direct FPS protocol
+
+Choose a copied save by directory name. The examples use a placeholder for its private name. In each trial prepare.ps1 writes a new JVM argument file, selects an independent GC log and, when requested, copies the production JAR and its selected properties under the trial label. Check that all game, mod, screenshot, cache and save paths stay inside the copy. Relative paths assume the working directory is the copied starsector-core. Inspect the output and use one JVM at a time. The example below starts one visible test session.
+
+Use a fresh lowercase label, letters, digits, hyphens or underscores only. Run one test JVM at a time. Preparation removes previously installed Parallel Sector and Scenario arguments from the copy, including renamed JARs identified by the manifest. Other required agents must stay in their expected order. The script rejects injected JVM agent options, ambiguous arguments and incompatible combinations of profile and -Jfr. A direct run requires profile=false. A JFR run requires profile=true. The original control supports direct mode only. Keep launcher agent arguments on separate lines.
+
+```powershell
+$slot = 'save_REPLACE_WITH_LOCAL_DIRECTORY_NAME'
+$label = 'rate-a1'
+.\tools\live\prepare.ps1 -Game $game -Label $label -Profile original -Slot $slot -Seconds 140
+Get-Content -LiteralPath "$core\$label.txt"
+$p = Start-Process "$game\jdk-28+29\bin\javaw.exe" -WorkingDirectory $core -ArgumentList "@$label.txt" -PassThru -RedirectStandardOutput "$core\$label-stdout.txt" -RedirectStandardError "$core\$label-stderr.txt"
+$p.WaitForExit()
+if ($p.ExitCode -ne 0) { throw "Trial failed" }
+$dest = New-Item -ItemType Directory -Path "work\evidence\$label" -Force
+Copy-Item "$core\$label-frames.csv" "$dest\frames.csv"
+Copy-Item "$core\$label-gc.log" "$dest\gc.log"
+Select-String -Path "$core\$label-stderr.txt" -Pattern '^TRIAL ' | ForEach-Object Line | Set-Content "$dest\trial.log"
+Select-String -Path "$core\$label-stderr.txt" -Pattern '^\[Parallel Sector\]' | ForEach-Object Line | Set-Content "$dest\agent.log"
+```
+
+The historical 0.2.0 comparison used A, B, C, C, B, A order. The old protocol used original for A, campaign or ParallelSector for B and mod-experiment for C. Reproducing legacy profiles requires the earlier source and configuration. The first two C trials were recorded before the empty-map shortcut was added. The final C3 trial is reported separately. The sole instrumentation added by the lab to each control game loop is a callback immediately before the render call. It records System.nanoTime and the current thread CPU clock into preallocated arrays. The timer writes the per-interval CSV at exit. The profiler is off. Check that direct marker counts are one per traversal site, the save loaded, the clock advanced and the requested hooks verified. Confirm that the trial ends normally with no unexpected pauses or error dialog. Run the following commands from the project root.
+
+```powershell
+python tools/live/fps.py work/evidence work/comparison.csv 10 130 rate-a1 rate-b1 rate-c1 rate-c2 rate-b2 rate-a2 rate-c3
+python tools/live/check_campaign.py work/evidence work/comparison.csv
+python tools/live/report.py work/comparison.csv work/comparison.html
+```
+
+The output covers the complete inner window and consecutive ten-second slices. The script requires a valid monotonic timeline through the requested end time. An interval belongs to a window when its end is in [start, stop). GC records are aligned to the trial's JVM uptime at state start. Completed cycles give pre- and post-collection heap samples. Neither value is process memory. Pauses can occur independently of the interval that contains the cycle completion.
+
+For mod checks, use a fresh label, -Profile mod-shadow -FastForward -Seconds 90 and the same slot. For a new gameplay-mod-free campaign omit -Slot and use -Profile validate -NoGameplayMods -VanillaCampaign -Jfr -Seconds 80. The latter generates a sector, then requests movement from (11500, −12000) toward (17000, −12000). Dismiss any first-entry tutorial without saving a preference. Record campaign clock and position to verify travel. The two validation modes are for correctness only.
+
+## Current build checks
+
+For the accelerated campaign series use -Seconds 175 -FastForward and the same copied slot throughout. Do not include mod-shadow in a speed comparison. Run each command after copying the logs and frames but before removing the isolated game. audit.py compares arguments after removing trial labels and the test agent. It checks startup and shutdown records and rejects different start states, agent builds or profile bytes under one profile name. It writes only hashes and labels. fps.py checks interval arithmetic, sufficient duration and frame counts.
+
+```powershell
+python tools/live/audit.py $core work/evidence work/builds.csv 10 165 rev-a1=original rev-b1=mod-experiment
+python tools/live/fps.py work/evidence work/fps.csv 10 165 rev-a1 rev-b1
+```
+
+Append each subsequent label to both commands and give audit.py the corresponding =profile suffix. For combat use -NoGameplayMods -Seconds 65, omit -Slot and -FastForward, then analyze seconds 10–60. Use original, grid, angles and original for the four launch profiles. The older chart script and check_campaign.py apply only to the historical normal-speed series.
+
+To recreate the normal-speed 0.3.0 measurements and plot, use -Seconds 140 without -FastForward. Pass all four launches to the following commands in order. The late window uses the last 60 seconds. The stall totals include the entire duration of every frame over each threshold. Counts overlap across thresholds. The final series starts with A2, the control shared with the preceding trial. C1 and C2 identify the final campaign JAR. A3 is the subsequent control.
+
+```powershell
+python tools/live/audit.py $core work/evidence docs/results/NormalBuilds.csv 10 130 normal-a2=original normal-c1=campaign normal-c2=campaign normal-a3=original
+python tools/live/fps.py work/evidence docs/results/NormalFPS.csv 10 130 normal-a2 normal-c1 normal-c2 normal-a3
+python tools/live/fps.py work/evidence docs/results/NormalLate.csv 70 130 normal-a2 normal-c1 normal-c2 normal-a3
+python tools/live/fps.py work/evidence docs/results/NormalExtended.csv 10 135 normal-a2 normal-c1 normal-c2 normal-a3
+python tools/live/stalls.py work/evidence docs/results/NormalStalls.csv 10 130 normal-a2 normal-c1 normal-c2 normal-a3
+python tools/live/report.py docs/results/NormalFPS.csv docs/results/NormalFPS.html docs/results/NormalBuilds.csv
+```
+
+## Release 0.4.0 comparison
+
+The three profiles for the 330-mod normal-speed series are previous, next and original. For previous, extract only the 0.3.0 JAR from its archived distribution into work/next/previous.jar. The launcher checks its SHA-256. Use one Scenario.jar throughout the comparison. Use the same isolated slot and -Seconds 140 for every run. Keep the first ten seconds and last ten seconds out of the primary measurement. Test next-shadow separately with -Seconds 92 and review the comparisons before measuring speed.
+
+From the project root, run these commands after copying each trial's evidence into its work/evidence directory.
+
+```powershell
+$core = "work/live/starsector-core"
+$labels = "r4-a1","r4-b1","r4-o1","r4-o2","r4-b2","r4-a2"
+$groups = "r4-a1=previous","r4-b1=next","r4-o1=original","r4-o2=original","r4-b2=next","r4-a2=previous"
+python tools/live/audit.py $core work/evidence docs/results/ReleaseBuilds.csv 10 130 @groups
+python tools/live/fps.py work/evidence docs/results/ReleaseFPS.csv 10 130 @labels
+python tools/live/fps.py work/evidence docs/results/ReleaseLate.csv 70 130 @labels
+python tools/live/fps.py work/evidence docs/results/ReleaseExtended.csv 10 135 @labels
+python tools/live/stalls.py work/evidence docs/results/ReleaseStalls.csv 10 130 @labels
+python tools/live/report.py docs/results/ReleaseFPS.csv docs/results/ReleaseFPS.html docs/results/ReleaseBuilds.csv
+```
+
+Additional comparisons use the same protocol. For the fixed-budget development runs use r4-p1=paced, r4-n1=next, r4-o3=original, r4-o4=original, r4-n2=next, r4-p2=paced. Use the Paced prefix instead of Release for the output files. For the experimental 60 ms budget use r4-h1=fast, r4-o5=original, r4-o6=original, r4-h2=fast and the Fast prefix. Each series needs its own audit. Early series used development builds and the direct timing harness used then. A fresh build reproduces the protocol with new hashes.
+
+To reproduce the experimental 60 ms series, use the same slot with -Seconds 140, profile fast on H and original on O. Collect evidence as above, then run the following.
+
+```powershell
+$core = "work/live/starsector-core"
+$labels = "r4-h1","r4-o5","r4-o6","r4-h2"
+$groups = "r4-h1=fast","r4-o5=original","r4-o6=original","r4-h2=fast"
+python tools/live/audit.py $core work/evidence docs/results/FastBuilds.csv 10 130 @groups
+python tools/live/fps.py work/evidence docs/results/FastFPS.csv 10 130 @labels
+python tools/live/fps.py work/evidence docs/results/FastLate.csv 70 130 @labels
+python tools/live/fps.py work/evidence docs/results/FastExtended.csv 10 135 @labels
+python tools/live/stalls.py work/evidence docs/results/FastStalls.csv 10 130 @labels
+python tools/live/report.py docs/results/FastFPS.csv docs/results/FastFPS.html docs/results/FastBuilds.csv
+```
+
+For the final 20 ms series, use the four commands for measurement windows and the same audit and report commands with the Final prefix instead of Fast. Keep the chronological label order r4-o7, r4-p3, r4-p4, r4-o8. The O runs use original. The P runs use paced.properties. The final JAR is the same one used in the 60 ms experiment. Use the separate report for each group.
+
+For a separate within-session test, use -Crossover -Profile next -Seconds 230. The test harness switches the two new text caches, orbit dispatch, Roider selector and fleet views, and AoTD demand-source iteration. The weather, name and market-list optimizations stay active. The off blocks include the installed hooks and fallback branches. This estimates the combination's effect in a single process. It does not reproduce a separate release or isolate each helper. Analyze with crossover.py as below.
+
+For the extra-module crossover only, Scenario also times the Thread.sleep call inside Fast Rendering's Sync.sync. It preserves the original sleep and logs aggregate requested time, elapsed time, late calls and maximum duration by active group and requested milliseconds. These totals cover each full block after warmup. Five milliseconds or more share the final duration bucket. This observer is separate from the release pacing hook. Do not enable both together.
+
+## Within-session comparison
+
+Build the included Scenario.jar in the lab, then use -Crossover -Profile campaign -Slot $slot -Seconds 230 without -Jfr or -FastForward. Keep the label distinct, for example normal-switch. The test harness accesses the campaign helpers' enable flags on the caller thread and rejects unexpected changes. It starts with 25 seconds of warmup. It then alternates fallback, enabled, enabled and fallback in ten-second blocks, five times. Copy the logs and frames as for a direct run. Run `python tools/live/crossover.py work/evidence work/switch.csv normal-switch` to analyze the middle eight seconds of each block. The first and last seconds are excluded at each boundary. The fallback still pays for both hooks. Use the separate original launches for comparisons with a completely absent agent. This extra harness mode was added after the direct tests, so rebuilding Scenario.jar changes its digest.
+
+## Profiling protocol
+
+Pass -Jfr and select profile, measured or validate. For a manually prepared file, start from the private working Mikohime arguments. Use one argument per line ahead of the main class. The tests used the following common options.
+
+```text
+-DlaunchDirect=true
+-DstartRes=1280x800
+-DstartFS=false
+-DstartSound=false
+```
+
+For manual preparation only, copy the agent and the desired configurations from dist to the copied core, then insert the two arguments below after AFAP and before StarsectorPrepatcher. In this mode Scenario adds a callback to the profiler's frame marker. Use the same settings in each pair. The profiled control uses profile.properties, the comparison uses measured.properties and the shadow run uses validate.properties. The tested settings had vsync off, fps 240, Shenandoah, 4096 MiB initial heap and 16384 MiB maximum.
+
+```text
+-javaagent:Scenario.jar
+-javaagent:ParallelSector.jar=profile.properties
+```
+
+### Battle
+
+For direct measurement run prepare.ps1 with -NoGameplayMods -Seconds 65, omit -Slot and -Jfr, and use battle-control with -Profile original followed by battle-test with -Profile optimized. Collect each direct trial using the commands above. Run `python tools/live/fps.py work/evidence work/battles.csv 10 60 battle-control battle-test`.
+
+Omit ps.load. The test starts after 120 title markers. The encounter has five Eagle Assault, five Condor Attack and five Hammerhead Balanced variants on each side, attack objectives, standoff range 4200, and an 11000 × 8000 map. Autopilot is requested on marker 5. The standard duration is 55 seconds. For the gameplay-mod-free runs the paths pointed at empty vanilla and vanilla-saves directories. Logging, FR and its cache remained enabled. AFAP, Prepatcher, large pages and the pack's two verification overrides were omitted. For the full-pack shadow encounter set -Dps.duration=100 and use the complete copied agent chain and working modded VM settings.
+
+### Campaign
+
+Add -Dps.load= followed immediately by a single copied slot directory name, and -Dps.duration=74. Do not use an absolute path. The campaign is unpaused on marker 15. The normal comparison has no movement or interaction commands. The optional -Dps.save=true requests a new independent save through RC10's CampaignGameManager **after** the timed segment. For a reload use its generated directory name, omit ps.save and use validation. The optional -Dps.fastForward=true requests the existing campaign fast-forward flag during an unpaused reload. Verify the observed clock progression separately before attributing speed to this option. These options are properties of the harness only.
+
+Run one JVM at a time, e.g. from the copied core directory using Java 28 in PowerShell.
+
+```powershell
+java '@experiment.txt' 1> run-stdout.txt 2> run-stderr.txt
+```
+
+## Collect JFR evidence
+
+After exit preserve each session.jfr and agent.log under a separate local work/evidence/RUN folder. Copy the corresponding miko-heap.log there as gc.log before the next launch rotates it. Write lines beginning TRIAL from the run's stderr to trial.log in the same folder as UTF-8. Only compare completed runs. The following command recreates the CSV structure in a private output folder using the published label conventions. The trial-base and trial-fast runs use 12–54 seconds from JFR origin, pack uses 162–242 seconds, and the campaign comparison uses 10–70 seconds after the first campaign interval. If your game starts at a different time, adjust the battle windows to match the active phase before comparing them.
+
+```powershell
+python tools/live/summarize.py java work/evidence work/tables trial-base trial-fast pack camp-val camp-base camp-fast camp-reload trial-fast2 trial-base2
+```
+
+The tool rejects incomplete intervals. Its GC log alignment is approximate, based on trial uptime at the start of the state and the first recorded interval. Missing GC logs give blank pause fields. The CSV stores aggregates, class names and source labels. Review paths before sharing. Keep recordings and unsanitized launch output private.
+
+### 0.5.0 fleet comparison
+
+Use one isolated lab for the whole series. Extract the archived 0.4.0 agent as `work/cpureview/previous.jar` and prepare two controls with `-Profile paced -ArchivedPaced`. The launcher verifies the old JAR digest. Prepare both 0.5.0 candidates with `-Profile fleet`. Use 140 seconds and the same copied campaign slot, no fast-forward and no JFR. Run those four in A1, B1, B2, A2 order. For the whole-profile comparison run O1, B3, O2 afterward, where O uses -Profile original and B3 uses -Profile fleet. Run a separate `-Profile fleet-shadow -Seconds 110` trial before using the new path. Copy the lines beginning with [Parallel Sector] from each stderr log to agent.log alongside the trial log, frame times and GC log in its evidence directory.
+
+```powershell
+python tools/live/fleet.py work/evidence work/FleetWorker.csv r5-s1 r5-b1 r5-b2 r5-b3
+python tools/live/fps.py work/evidence work/FleetFPS.csv 10 130 r5-a1 r5-b1 r5-b2 r5-a2 r5-o1 r5-b3 r5-o2
+python tools/live/audit.py work/live/starsector-core work/evidence work/FleetAudit.csv 10 130 r5-a1=paced r5-b1=fleet r5-b2=fleet r5-a2=paced r5-o1=original r5-b3=fleet r5-o2=original
+python tools/live/report.py work/FleetFPS.csv work/FleetFPS.html work/FleetAudit.csv
+```
+
+The validation table uses the per-module totals in the local agent logs. This separate command handles both the direct and JFR fixtures. Omit any session you did not run.
+
+```powershell
+python tools/live/validation.py work/evidence work/validation.csv camp-val pack camp-reload hyperspace pack-views pack-empty
+```

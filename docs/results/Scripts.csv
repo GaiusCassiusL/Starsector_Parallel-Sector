@@ -1,0 +1,275 @@
+run,class,source,inclusive_ms,calls,max_ms,ms_per_interval
+trial-base,com.fs.starfarer.api.impl.campaign.skills.ElectronicWarfareScript,starfarer.api.jar,21.056,5580,0.099,0.0037701
+trial-base,com.fs.starfarer.api.impl.campaign.skills.NeuralLinkScript,starfarer.api.jar,20.179,5580,0.081,0.0036131
+trial-base,com.fs.starfarer.api.impl.campaign.skills.CoordinatedManeuversScript,starfarer.api.jar,15.842,5580,0.376,0.0028365
+trial-base,com.fs.starfarer.api.impl.campaign.skills.CommRelayScript,starfarer.api.jar,14.863,5580,0.073,0.0026612
+trial-base,data.scripts.plugins.TestCombatPlugin,unknown,2.633,5580,0.008,0.0004714
+trial-base,benchmark.Trial$1,Scenario.jar,2.310,5580,0.020,0.0004136
+trial-fast,com.fs.starfarer.api.impl.campaign.skills.ElectronicWarfareScript,starfarer.api.jar,22.281,5520,0.179,0.0040555
+trial-fast,com.fs.starfarer.api.impl.campaign.skills.NeuralLinkScript,starfarer.api.jar,20.039,5520,0.064,0.0036474
+trial-fast,com.fs.starfarer.api.impl.campaign.skills.CoordinatedManeuversScript,starfarer.api.jar,14.894,5520,0.096,0.002711
+trial-fast,com.fs.starfarer.api.impl.campaign.skills.CommRelayScript,starfarer.api.jar,14.166,5520,0.108,0.0025784
+trial-fast,data.scripts.plugins.TestCombatPlugin,unknown,2.667,5520,0.035,0.0004854
+trial-fast,benchmark.Trial$1,Scenario.jar,2.312,5520,0.020,0.0004208
+pack,bcom.ZfbPlugin,Better Combat-0.5.4/bcom.jar,1864.267,13920,0.830,0.1341392
+pack,RealisticCombat.plugins.Modification,Realistic Combat-2.16.0/jars/RealisticCombat.jar,1408.075,13920,51.120,0.1013149
+pack,org.magiclib.achievements.MagicAchievementCombatScript,MagicLib-1.6.4/jars/MagicLib.jar,428.226,13920,0.241,0.0308121
+pack,org.histidine.chatter.combat.ChatterCombatPlugin,Combat Chatter-1.15.3/jars/CombatChatter.jar,379.327,13920,3.816,0.0272936
+pack,roiderUnion.combat.phasenet.PhasenetEffectManager,Roider Union-2.3.2/jars/RoiderUnion.jar,298.228,13920,0.498,0.0214583
+pack,org.dark.graphics.plugins.DistortionsPlugin,zzGraphicsLib-BC5-parallel-windows/jars/Graphics.jar,269.493,13920,0.256,0.0193908
+pack,data.scripts.everyframe.TargetingLeadIndicator,Leading Pip-1.11.0/jars/LeadingPip.jar,211.636,13920,0.489,0.0152278
+pack,org.dark.shaders.util.ShaderHook,zzGraphicsLib-BC5-parallel-windows/jars/Graphics.jar,188.587,13920,0.424,0.0135694
+pack,org.dark.graphics.plugins.ShipDestructionEffects,zzGraphicsLib-BC5-parallel-windows/jars/Graphics.jar,171.760,13920,0.449,0.0123586
+pack,org.boxutil.backends.core.gameloop.BUtil_CombatEFS,BoxUtil-1.6.3/jars/backends/BoxUtilImpl.jar,150.735,13920,0.125,0.0108458
+pack,data.scripts.combat.hydrofoil.CombatLogicScript,Hydrofoil-1.23.r1/jars/Hydrofoil.jar,141.421,13920,0.189,0.0101756
+pack,data.scripts.TDBCombatEveryFram,Arc Light Bureau-1.12.3en2/jars/TraverserDesignBureau3.jar,119.635,13920,0.241,0.0086081
+pack,bcom.ExtraAsteroidPlugin,Better Combat-0.5.4/bcom.jar,95.758,13920,0.314,0.0068901
+pack,data.scripts.RavonCombatHandler,Rumours of Neoteric Designs-0.5.3.1b/jars/neoteric.jar,85.422,13920,0.490,0.0061464
+pack,loa.plugins.LoA_WarpShotParticles,Legacy of Arkgneisis-2.0.3/jars/al_arkleg.jar,81.063,13920,0.128,0.0058327
+pack,RealisticCombat.plugins.Radar,Realistic Combat-2.16.0/jars/RealisticCombat.jar,79.027,13920,1.335,0.0056862
+pack,org.dark.graphics.plugins.LightInjector,zzGraphicsLib-BC5-parallel-windows/jars/Graphics.jar,78.134,13920,0.353,0.005622
+pack,data.scripts.tania_TCS_RangeDebuff,Navarchy of Tania-1.5.0/jars/tania.jar,77.157,13920,0.123,0.0055517
+pack,data.SSPEveryFrameCombatPlugin,Loulan Military-Industrial Complex-3.1.1/jar/LLI.jar,74.181,13920,0.164,0.0053375
+pack,shipmastery.combat.CombatListenerManager,Ship Mastery System-2.1.1/jars/ShipMasterySystem.jar,71.649,13920,0.175,0.0051553
+pack,data.scripts.plugins.daa_comboRecallPlugin,Diable ArmAonics-1.5.2/DiableArmaonics.jar,66.101,13920,1.464,0.0047562
+pack,socialistcommons.vfx.CommonsVfxPlugin,The People's Commons-1.5.2/jars/SocialistCommons.jar,63.544,13920,0.115,0.0045722
+pack,loa.plugins.LoA_ZapFlak_Plugin,Legacy of Arkgneisis-2.0.3/jars/al_arkleg.jar,59.003,13920,0.135,0.0042454
+pack,lostsector.plugins.KaboomPlugin,Lost.Sector-1.0.b/jars/Lost.Sector.jar,55.599,13920,0.372,0.0040005
+pack,data.plugins.qolp_shipDirection,QoL Pack-1.5.2/jars/QoLPack.jar,53.409,13920,0.147,0.0038429
+pack,data.scripts.plugins.KadurProjHandlerPlugin,Kadur Remnant-3.2.4support4/jars/KadurRemnant.jar,53.075,13920,2.162,0.0038189
+pack,data.scripts.plugins.VayraProjHandlerPlugin,Vayra's Ship Pack-1.2.3/jars/VayraShipPack.jar,52.474,13920,0.102,0.0037757
+pack,org.selkie.kol.plugins.KOL_ArmorPaperdolls,Knights of Ludd-1.4.0/jars/KnightsOfSelkie.jar,47.114,13920,0.481,0.00339
+pack,data.scripts.tania_CombatPlugin,Navarchy of Tania-1.5.0/jars/tania.jar,45.455,13920,0.256,0.0032706
+pack,data.scripts.plugins.iep2_spw_modborerrail,Indies Expansion Pack - Ships & Wings Module-1.0/jars/iep2_spw.jar,41.532,13920,0.076,0.0029883
+pack,Jaydee8652.JaydeePiracy.scripts.skills.flowerfish.scripts.jdp_flowerfishPerpetualPursuitScript,JaydeePiracy-6.1.0/jars/JaydeePiracy.jar,41.339,13920,0.099,0.0029745
+pack,com.fs.starfarer.api.impl.campaign.skills.ElectronicWarfareScript,starfarer.api.jar,41.165,13920,0.207,0.0029619
+pack,loa.plugins.LoA_ProjectileTrailHandler_Plugin,Legacy of Arkgneisis-2.0.3/jars/al_arkleg.jar,39.398,13920,0.106,0.0028348
+pack,data.scripts.plugins.MagicAutoTrails,MagicLib-1.6.4/jars/MagicLib.jar,38.153,13920,0.104,0.0027452
+pack,org.magiclib.plugins.MagicAutoTrails,MagicLib-1.6.4/jars/MagicLib.jar,37.163,13920,0.056,0.002674
+pack,data.scripts.plugins.MS_PandoraZapMaster,Shadowyards (Wisp)-0.9.6-rc1-Wisp-008/jars/SHI.jar,36.930,13920,0.076,0.0026572
+pack,loa.plugins.LoA_PelletWeaponSpecialBehavior_Plugin,Legacy of Arkgneisis-2.0.3/jars/al_arkleg.jar,36.410,13920,0.073,0.0026198
+pack,com.fs.starfarer.api.impl.campaign.skills.CommRelayScript,starfarer.api.jar,34.848,13920,0.191,0.0025074
+pack,com.fs.starfarer.api.impl.campaign.skills.CoordinatedManeuversScript,starfarer.api.jar,34.107,13920,0.096,0.0024541
+pack,data.scripts.everyframe.LE_Dram_Missile_Plugin,Luddic Enhancement IED-1.2.6b/jars/Luddic_Enhancement_IED.jar,32.878,13920,0.132,0.0023657
+pack,data.scripts.tania_CombatHandlerSpawner,Navarchy of Tania-1.5.0/jars/tania.jar,31.706,13920,0.165,0.0022813
+pack,Vexlia.JunkHubStart.plugins.JHS_AngryChungus_Launcher_spawm,Voidfaring Hubship Start - Upgrade and Enjoy!-1.1c/jars/JunkHubStart.jar,30.918,13920,1.199,0.0022246
+pack,data.scripts.combat.eis_ProjectileTracker,Eternal Iron Shell-2.1.3/jars/EternalIronShell.jar,30.740,13920,0.192,0.0022118
+pack,data.scripts.plugins.acs_militianewrail,Indies Expansion Pack-3.1/jars/acs_lemonshipandstuff.jar,29.242,13920,0.205,0.002104
+pack,org.magiclib.plugins.MagicTrailPlugin,MagicLib-1.6.4/jars/MagicLib.jar,29.119,13920,0.173,0.0020952
+pack,data.scripts.plugins.acs_modborerrail,Indies Expansion Pack-3.1/jars/acs_lemonshipandstuff.jar,28.903,13920,0.112,0.0020797
+pack,shipmastery.deferred.CombatDeferredActionPlugin,Ship Mastery System-2.1.1/jars/ShipMasterySystem.jar,28.436,13920,0.100,0.002046
+pack,data.plugins.OrkShipsystemLights,Orky Sector-0.71/jars/looted.jar,28.427,13920,0.355,0.0020454
+pack,data.scripts.plugins.acs_mookrail,Indies Expansion Pack-3.1/jars/acs_lemonshipandstuff.jar,28.413,13920,0.051,0.0020444
+pack,org.ajimu.HaloDynamics.scripts.HSICombatPlugin,Halo Dynamics Ship Industry-1.8.0-fix5/jars/HaloDynamicsShipIndustry.jar,28.359,13920,0.104,0.0020405
+camp-val,com.fs.starfarer.api.impl.campaign.CoreScript,starfarer.api.jar,2830.716,8520,5.624,0.3316986
+camp-val,roiderUnion.hullmods.PhasenetTowScriptAdder,Roider Union-2.3.2/jars/RoiderUnion.jar,2015.343,8520,1.108,0.2361546
+camp-val,data.scripts.campaign.KadurBlueprintStocker,Kadur Remnant-3.2.4support4/jars/KadurRemnant.jar,1295.918,8520,1.028,0.1518535
+camp-val,lostsector.campaign.quests.util.QuestStageManager,Lost.Sector-1.0.b/jars/Lost.Sector.jar,915.001,8520,0.993,0.1072183
+camp-val,com.slaythesector.world.RunWatchScript,Slay the Sector-0.5.4/jars/SlayTheSector.jar,706.773,8520,5.152,0.0828185
+camp-val,data.scripts.everyFrames.niko_MPC_satelliteFleetProximityChecker,What we left behind-4.5.3/jars/niko_morePlanetaryConditions.jar,604.601,1226880,0.722,0.0708461
+camp-val,data.scripts.everyFrames.niko_MPC_entityStatusChecker,What we left behind-4.5.3/jars/niko_morePlanetaryConditions.jar,427.867,1226880,0.506,0.0501367
+camp-val,kmu.maplayers.politicalmap.refresh.PoliticalMapSectorWatcher,Klark Morrigan's Utilities (KMU)-0.2.1/jars/KMU.jar,337.700,8520,30.021,0.0395711
+camp-val,exerelin.campaign.DiplomacyManager,Nexerelin-0.12.3d/jars/ExerelinCore.jar,303.118,8520,3.653,0.0355189
+camp-val,data.scripts.everyFrames.niko_MPC_gracePeriodDecrementer,What we left behind-4.5.3/jars/niko_morePlanetaryConditions.jar,289.125,1226880,0.502,0.0338792
+camp-val,exerelin.campaign.ai.StrategicAI,Nexerelin-0.12.3d/jars/ExerelinCore.jar,288.846,604920,13.481,0.0338465
+camp-val,data.kaysaar.aotd.tot.stablestructures.AoTDStableStructureAdvanceScript,zz AoTD - Theory of Toolbox - Scheduler Fork-2.0.2-spp3/jars/AoTDToolboxTheory.jar,287.280,8520,0.648,0.033663
+camp-val,data.plugins.qolp_clock,QoL Pack-1.5.2/jars/QoLPack.jar,279.840,8520,0.517,0.0327912
+camp-val,second_in_command.SCData,Second-in-Command-2.2.0/jars/SecondInCommand.jar,277.909,89477,0.391,0.0325649
+camp-val,data.scripts.world.fleets.CFU_pantuFleet,Tiangong United Ship Design Bureau-2.5.9-en1/jars/TGZW.jar,195.947,8520,7.683,0.0229607
+camp-val,org.widehorizons.campaign.tuning.WHMissionTimeScaling$Maintainer,Wide Horizons-1.5.3a/jars/WideHorizons.jar,162.051,8520,0.852,0.0189889
+camp-val,org.aero.scanThoseGates.campaign.abilities.GateScanner,Scan Those Gates-1.5.8/jars/ScanThoseGates.jar,160.296,8520,3.732,0.0187832
+camp-val,kmu.maplayers.base.refresh.MapSubstrateSectorWatcher,Klark Morrigan's Utilities (KMU)-0.2.1/jars/KMU.jar,157.390,8520,14.287,0.0184427
+camp-val,exerelin.campaign.intel.Nex_PunitiveExpeditionManager,Nexerelin-0.12.3d/jars/ExerelinCore.jar,150.827,8520,0.590,0.0176737
+camp-val,data.kaysaar.aotd.vok.scripts.coreui.PlanetBackgroundTracker,AoTD- Vaults of Knowledge-6.0.1/jars/Vok.jar,133.346,8520,0.455,0.0156253
+camp-val,data.scripts.campaign.dpl_system_defense_plugin,Domain Phase Lab-1.7.2/jars/dpl_phase_lab.jar,131.370,8520,0.453,0.0153937
+camp-val,data.scripts.world.fleets.CFU_artificerGuardFleet,Tiangong United Ship Design Bureau-2.5.9-en1/jars/TGZW.jar,119.158,8520,15.834,0.0139627
+camp-val,org.boxutil.backends.core.gameloop.BUtil_CampaignEFS,BoxUtil-1.6.3/jars/backends/BoxUtilImpl.jar,118.465,8520,0.461,0.0138815
+camp-val,data.hullmods.KE_Delicacy_Fleet_Manager.KE_UE_Delicacy_FleetListener,Kwin's Sector Industry Compilation-1.0.5/jars/KwinExpand.jar,110.270,8520,3.075,0.0129213
+camp-val,com.fs.starfarer.api.impl.campaign.abilities.TransponderAbility,starfarer.api.jar,107.638,347710,0.438,0.0126128
+camp-val,shiptrophy.StoryPointGeneratorScript,Hall of Triumph-2.5.7/jars/HallOfTriumph.jar,102.975,8520,18.514,0.0120664
+camp-val,com.fs.starfarer.api.impl.campaign.command.WarSimScript,starfarer.api.jar,98.903,8520,15.766,0.0115893
+camp-val,org.magiclib.achievements.MagicAchievementRunner,MagicLib-1.6.4/jars/MagicLib.jar,97.508,8520,1.142,0.0114258
+camp-val,nomadic_survival.campaign.intel.AnomalyIntel,Nomadic Survival-1.5.0/jars/NomadicSurvival.jar,92.982,8520,0.198,0.0108955
+camp-val,org.magiclib.paintjobs.appliers.MagicPaintjobCampaignApplier,MagicLib-1.6.4/jars/MagicLib.jar,92.526,8520,0.474,0.010842
+camp-val,com.fs.starfarer.api.impl.campaign.econ.MS_redwingsMarketHandlerPlugin,Shadowyards (Wisp)-0.9.6-rc1-Wisp-008/jars/SHI.jar,88.778,8520,0.227,0.0104029
+camp-val,data.hullmods.MEM_OriginWeaponChecker$1,MechExpansionModule-dev 26-10-22/jars/MEM.jar,87.882,8520,0.466,0.0102979
+camp-val,data.scripts.claudecores.rogue.RogueManager,unknown,80.438,8520,17.206,0.0094256
+camp-val,data.kaysaar.aotd.tot.scripts.trade.route.AoTDEconomyRouteManager,zz AoTD - Theory of Toolbox - Scheduler Fork-2.0.2-spp3/jars/AoTDToolboxTheory.jar,77.797,8520,41.279,0.0091161
+camp-val,com.fs.starfarer.api.impl.campaign.abilities.SustainedBurnAbility,starfarer.api.jar,75.813,255511,0.109,0.0088836
+camp-val,lunalib.lunaUtil.campaign.LunaCampaignRenderer,LunaLib-2.1.0/jars/LunaLib.jar,72.478,8520,2.958,0.0084929
+camp-val,roguePlanets.EmberFallScript,Rogue Planets-1.2.3/jars/RoguePlanets.jar,71.497,8520,6.495,0.0083779
+camp-val,com.fs.starfarer.api.impl.campaign.intel.bar.events.BarEventManager,starfarer.api.jar,66.090,8520,56.150,0.0077443
+camp-val,org.widehorizons.campaign.terrain.WHStrangeHyperspace,Wide Horizons-1.5.3a/jars/WideHorizons.jar,62.631,8520,5.634,0.007339
+camp-val,boggled.scripts.BoggledAotDEveryFrameScript,Terraforming & Station Construction-11.0.0/jar/BoggledTerraformingAndStationConstruction.jar,62.274,8520,0.123,0.0072972
+camp-val,com.dp.mnemonicutils.sensors.MnemonicSensorsEveryFrameScript,MnemonicUtils-0.5.1/jars/MnemonicUtils.jar,61.180,8520,0.105,0.007169
+camp-val,eventlogger.EventLoggerScript,Event Logger-1.6.2/jars/EventLogger.jar,60.306,8520,1.530,0.0070666
+camp-val,kmlib.starsector.ui.map.icons.MapIconReseater,Klark Morrigan's Library (KMLib)-0.5.2/jars/KMLib.jar,60.268,8520,0.393,0.0070621
+camp-val,ashlib.data.plugins.events.AshlibBaseEventManager,Ashlib-2.3.1/jars/ashlib.jar,55.877,8520,0.162,0.0065476
+camp-val,data.scripts.world.campaign.tania_mission_unlocker_per_rep,Navarchy of Tania-1.5.0/jars/tania.jar,54.919,8520,0.434,0.0064353
+camp-val,assortment_of_things.abyss.scripts.ForceNegAbyssalRep,Random Assortment of Things-3.5.0/jars/RandomAssortmentofThings.jar,54.127,8520,0.742,0.0063425
+camp-val,niko.MCTE.scripts.everyFrames.campaign.MCTE_terrainCodexLinkAdder,More Combat Terrain Effects-1.13.1a/jars/niko_MCTE.jar,53.576,8520,0.155,0.0062779
+camp-val,lostsector.campaign.fleets.BlackOpsManager,Lost.Sector-1.0.b/jars/Lost.Sector.jar,53.261,8520,11.921,0.006241
+camp-val,intelrenewed.PopupMuter,Intel Renewed-1.0.9/jars/IntelRenewed.jar,51.424,8520,0.421,0.0060258
+camp-val,org.ajimu.HaloDynamics.scripts.HSICampaignScript,Halo Dynamics Ship Industry-1.8.0-fix5/jars/HaloDynamicsShipIndustry.jar,51.216,8520,0.093,0.0060014
+camp-base,com.fs.starfarer.api.impl.campaign.CoreScript,starfarer.api.jar,3186.726,8640,12.567,0.3671343
+camp-base,roiderUnion.hullmods.PhasenetTowScriptAdder,Roider Union-2.3.2/jars/RoiderUnion.jar,2162.582,8640,1.248,0.2491454
+camp-base,data.scripts.campaign.KadurBlueprintStocker,Kadur Remnant-3.2.4support4/jars/KadurRemnant.jar,1103.073,8640,0.831,0.1270821
+camp-base,lostsector.campaign.quests.util.QuestStageManager,Lost.Sector-1.0.b/jars/Lost.Sector.jar,1004.370,8640,11.256,0.1157108
+camp-base,com.slaythesector.world.RunWatchScript,Slay the Sector-0.5.4/jars/SlayTheSector.jar,756.792,8640,0.704,0.087188
+camp-base,data.scripts.everyFrames.niko_MPC_satelliteFleetProximityChecker,What we left behind-4.5.3/jars/niko_morePlanetaryConditions.jar,521.156,1244160,0.536,0.060041
+camp-base,data.scripts.everyFrames.niko_MPC_entityStatusChecker,What we left behind-4.5.3/jars/niko_morePlanetaryConditions.jar,376.201,1244160,0.434,0.0433411
+camp-base,kmu.maplayers.politicalmap.refresh.PoliticalMapSectorWatcher,Klark Morrigan's Utilities (KMU)-0.2.1/jars/KMU.jar,342.244,8640,29.119,0.039429
+camp-base,exerelin.campaign.DiplomacyManager,Nexerelin-0.12.3d/jars/ExerelinCore.jar,281.092,8640,2.966,0.0323839
+camp-base,data.plugins.qolp_clock,QoL Pack-1.5.2/jars/QoLPack.jar,265.728,8640,0.406,0.0306138
+camp-base,data.kaysaar.aotd.tot.stablestructures.AoTDStableStructureAdvanceScript,zz AoTD - Theory of Toolbox - Scheduler Fork-2.0.2-spp3/jars/AoTDToolboxTheory.jar,262.798,8640,0.438,0.0302763
+camp-base,second_in_command.SCData,Second-in-Command-2.2.0/jars/SecondInCommand.jar,243.010,78089,0.535,0.0279965
+camp-base,exerelin.campaign.ai.StrategicAI,Nexerelin-0.12.3d/jars/ExerelinCore.jar,235.939,613440,12.962,0.0271819
+camp-base,data.scripts.everyFrames.niko_MPC_gracePeriodDecrementer,What we left behind-4.5.3/jars/niko_morePlanetaryConditions.jar,227.444,1244160,0.107,0.0262032
+camp-base,exerelin.campaign.intel.Nex_PunitiveExpeditionManager,Nexerelin-0.12.3d/jars/ExerelinCore.jar,167.273,8640,0.465,0.0192711
+camp-base,org.aero.scanThoseGates.campaign.abilities.GateScanner,Scan Those Gates-1.5.8/jars/ScanThoseGates.jar,159.344,8640,3.975,0.0183576
+camp-base,kmu.maplayers.base.refresh.MapSubstrateSectorWatcher,Klark Morrigan's Utilities (KMU)-0.2.1/jars/KMU.jar,159.016,8640,13.544,0.0183198
+camp-base,org.widehorizons.campaign.tuning.WHMissionTimeScaling$Maintainer,Wide Horizons-1.5.3a/jars/WideHorizons.jar,153.026,8640,0.602,0.0176297
+camp-base,data.scripts.world.fleets.CFU_pantuFleet,Tiangong United Ship Design Bureau-2.5.9-en1/jars/TGZW.jar,145.686,8640,5.421,0.0167841
+camp-base,data.scripts.campaign.dpl_system_defense_plugin,Domain Phase Lab-1.7.2/jars/dpl_phase_lab.jar,139.471,8640,0.182,0.0160681
+camp-base,data.kaysaar.aotd.vok.scripts.coreui.PlanetBackgroundTracker,AoTD- Vaults of Knowledge-6.0.1/jars/Vok.jar,133.594,8640,0.244,0.015391
+camp-base,org.boxutil.backends.core.gameloop.BUtil_CampaignEFS,BoxUtil-1.6.3/jars/backends/BoxUtilImpl.jar,120.306,8640,0.087,0.0138601
+camp-base,com.fs.starfarer.api.impl.campaign.abilities.TransponderAbility,starfarer.api.jar,107.707,350085,0.552,0.0124086
+camp-base,data.hullmods.KE_Delicacy_Fleet_Manager.KE_UE_Delicacy_FleetListener,Kwin's Sector Industry Compilation-1.0.5/jars/KwinExpand.jar,106.492,8640,2.793,0.0122687
+camp-base,shiptrophy.StoryPointGeneratorScript,Hall of Triumph-2.5.7/jars/HallOfTriumph.jar,101.955,8640,19.498,0.011746
+camp-base,org.magiclib.achievements.MagicAchievementRunner,MagicLib-1.6.4/jars/MagicLib.jar,96.851,8640,1.127,0.0111579
+camp-base,org.magiclib.paintjobs.appliers.MagicPaintjobCampaignApplier,MagicLib-1.6.4/jars/MagicLib.jar,96.043,8640,0.437,0.0110649
+camp-base,nomadic_survival.campaign.intel.AnomalyIntel,Nomadic Survival-1.5.0/jars/NomadicSurvival.jar,91.869,8640,0.180,0.010584
+camp-base,data.hullmods.MEM_OriginWeaponChecker$1,MechExpansionModule-dev 26-10-22/jars/MEM.jar,86.515,8640,0.180,0.0099672
+camp-base,com.fs.starfarer.api.impl.campaign.econ.MS_redwingsMarketHandlerPlugin,Shadowyards (Wisp)-0.9.6-rc1-Wisp-008/jars/SHI.jar,86.125,8640,0.130,0.0099222
+camp-base,com.fs.starfarer.api.impl.campaign.command.WarSimScript,starfarer.api.jar,82.618,8640,0.434,0.0095182
+camp-base,data.scripts.claudecores.rogue.RogueManager,unknown,80.566,8640,15.885,0.0092818
+camp-base,lostsector.campaign.fleets.KestevenScavenger,Lost.Sector-1.0.b/jars/Lost.Sector.jar,79.400,8640,47.305,0.0091475
+camp-base,com.fs.starfarer.api.impl.campaign.abilities.SustainedBurnAbility,starfarer.api.jar,78.358,256586,0.168,0.0090274
+camp-base,roguePlanets.EmberFallScript,Rogue Planets-1.2.3/jars/RoguePlanets.jar,76.183,8640,7.131,0.0087768
+camp-base,lunalib.lunaUtil.campaign.LunaCampaignRenderer,LunaLib-2.1.0/jars/LunaLib.jar,74.326,8640,2.693,0.0085629
+camp-base,data.scripts.world.fleets.CFU_artificerGuardFleet,Tiangong United Ship Design Bureau-2.5.9-en1/jars/TGZW.jar,68.318,8640,2.349,0.0078707
+camp-base,ashlib.data.plugins.events.AshlibBaseEventManager,Ashlib-2.3.1/jars/ashlib.jar,64.008,8640,0.468,0.0073742
+camp-base,eventlogger.EventLoggerScript,Event Logger-1.6.2/jars/EventLogger.jar,60.019,8640,1.588,0.0069146
+camp-base,lostsector.campaign.fleets.BlackOpsManager,Lost.Sector-1.0.b/jars/Lost.Sector.jar,57.441,8640,16.626,0.0066176
+camp-base,com.dp.mnemonicutils.sensors.MnemonicSensorsEveryFrameScript,MnemonicUtils-0.5.1/jars/MnemonicUtils.jar,56.786,8640,0.221,0.0065422
+camp-base,boggled.scripts.BoggledAotDEveryFrameScript,Terraforming & Station Construction-11.0.0/jar/BoggledTerraformingAndStationConstruction.jar,54.795,8640,0.137,0.0063128
+camp-base,kmlib.starsector.ui.map.icons.MapIconReseater,Klark Morrigan's Library (KMLib)-0.5.2/jars/KMLib.jar,54.234,8640,0.562,0.0062482
+camp-base,assortment_of_things.abyss.scripts.ForceNegAbyssalRep,Random Assortment of Things-3.5.0/jars/RandomAssortmentofThings.jar,54.078,8640,0.697,0.0062302
+camp-base,org.widehorizons.campaign.terrain.WHStrangeHyperspace,Wide Horizons-1.5.3a/jars/WideHorizons.jar,53.547,8640,5.647,0.006169
+camp-base,com.fs.starfarer.api.impl.campaign.intel.PersonBountyManager,starfarer.api.jar,53.351,8640,0.148,0.0061464
+camp-base,niko.MCTE.scripts.everyFrames.campaign.MCTE_terrainCodexLinkAdder,More Combat Terrain Effects-1.13.1a/jars/niko_MCTE.jar,52.865,8640,0.085,0.0060904
+camp-base,org.ajimu.HaloDynamics.scripts.HSICampaignScript,Halo Dynamics Ship Industry-1.8.0-fix5/jars/HaloDynamicsShipIndustry.jar,52.542,8640,0.129,0.0060532
+camp-base,data.scripts.world.campaign.tania_mission_unlocker_per_rep,Navarchy of Tania-1.5.0/jars/tania.jar,51.003,8640,0.389,0.0058759
+camp-base,org.widehorizons.ships.renovatio.WHRenovatioQuantumDriveCampaign,Wide Horizons-1.5.3a/jars/WideHorizons.jar,49.875,8640,0.121,0.005746
+camp-fast,com.fs.starfarer.api.impl.campaign.CoreScript,starfarer.api.jar,2694.090,9180,5.067,0.2924544
+camp-fast,roiderUnion.hullmods.PhasenetTowScriptAdder,Roider Union-2.3.2/jars/RoiderUnion.jar,2290.973,9180,0.994,0.2486944
+camp-fast,data.scripts.campaign.KadurBlueprintStocker,Kadur Remnant-3.2.4support4/jars/KadurRemnant.jar,968.380,9180,0.966,0.1051216
+camp-fast,lostsector.campaign.quests.util.QuestStageManager,Lost.Sector-1.0.b/jars/Lost.Sector.jar,678.186,9180,0.633,0.0736198
+camp-fast,data.scripts.everyFrames.niko_MPC_satelliteFleetProximityChecker,What we left behind-4.5.3/jars/niko_morePlanetaryConditions.jar,635.341,1321920,0.432,0.0689688
+camp-fast,com.slaythesector.world.RunWatchScript,Slay the Sector-0.5.4/jars/SlayTheSector.jar,469.606,9180,0.565,0.0509776
+camp-fast,data.scripts.everyFrames.niko_MPC_entityStatusChecker,What we left behind-4.5.3/jars/niko_morePlanetaryConditions.jar,416.973,1321920,0.438,0.0452641
+camp-fast,kmu.maplayers.politicalmap.refresh.PoliticalMapSectorWatcher,Klark Morrigan's Utilities (KMU)-0.2.1/jars/KMU.jar,318.758,9180,29.545,0.0346025
+camp-fast,exerelin.campaign.DiplomacyManager,Nexerelin-0.12.3d/jars/ExerelinCore.jar,296.779,9180,3.407,0.0322166
+camp-fast,exerelin.campaign.ai.StrategicAI,Nexerelin-0.12.3d/jars/ExerelinCore.jar,280.381,651780,11.153,0.0304365
+camp-fast,second_in_command.SCData,Second-in-Command-2.2.0/jars/SecondInCommand.jar,279.276,115610,0.474,0.0303165
+camp-fast,data.scripts.everyFrames.niko_MPC_gracePeriodDecrementer,What we left behind-4.5.3/jars/niko_morePlanetaryConditions.jar,277.343,1321920,0.720,0.0301067
+camp-fast,data.plugins.qolp_clock,QoL Pack-1.5.2/jars/QoLPack.jar,273.400,9180,0.505,0.0296787
+camp-fast,data.kaysaar.aotd.tot.stablestructures.AoTDStableStructureAdvanceScript,zz AoTD - Theory of Toolbox - Scheduler Fork-2.0.2-spp3/jars/AoTDToolboxTheory.jar,270.056,9180,0.744,0.0293157
+camp-fast,data.scripts.world.fleets.CFU_pantuFleet,Tiangong United Ship Design Bureau-2.5.9-en1/jars/TGZW.jar,178.271,9180,6.834,0.019352
+camp-fast,kmu.maplayers.base.refresh.MapSubstrateSectorWatcher,Klark Morrigan's Utilities (KMU)-0.2.1/jars/KMU.jar,170.702,9180,13.236,0.0185304
+camp-fast,org.widehorizons.campaign.tuning.WHMissionTimeScaling$Maintainer,Wide Horizons-1.5.3a/jars/WideHorizons.jar,164.500,9180,0.627,0.0178571
+camp-fast,exerelin.campaign.intel.Nex_PunitiveExpeditionManager,Nexerelin-0.12.3d/jars/ExerelinCore.jar,152.475,9180,0.526,0.0165518
+camp-fast,org.aero.scanThoseGates.campaign.abilities.GateScanner,Scan Those Gates-1.5.8/jars/ScanThoseGates.jar,151.850,9180,3.917,0.0164839
+camp-fast,data.kaysaar.aotd.vok.scripts.coreui.PlanetBackgroundTracker,AoTD- Vaults of Knowledge-6.0.1/jars/Vok.jar,140.436,9180,0.540,0.0152449
+camp-fast,data.scripts.campaign.dpl_system_defense_plugin,Domain Phase Lab-1.7.2/jars/dpl_phase_lab.jar,127.758,9180,0.143,0.0138686
+camp-fast,org.boxutil.backends.core.gameloop.BUtil_CampaignEFS,BoxUtil-1.6.3/jars/backends/BoxUtilImpl.jar,125.778,9180,0.074,0.0136537
+camp-fast,com.fs.starfarer.api.impl.campaign.abilities.TransponderAbility,starfarer.api.jar,111.379,375674,0.649,0.0120906
+camp-fast,shiptrophy.StoryPointGeneratorScript,Hall of Triumph-2.5.7/jars/HallOfTriumph.jar,103.025,9180,23.041,0.0111838
+camp-fast,org.magiclib.achievements.MagicAchievementRunner,MagicLib-1.6.4/jars/MagicLib.jar,101.069,9180,1.134,0.0109715
+camp-fast,data.scripts.world.fleets.CFU_artificerGuardFleet,Tiangong United Ship Design Bureau-2.5.9-en1/jars/TGZW.jar,98.748,9180,3.740,0.0107195
+camp-fast,data.hullmods.KE_Delicacy_Fleet_Manager.KE_UE_Delicacy_FleetListener,Kwin's Sector Industry Compilation-1.0.5/jars/KwinExpand.jar,94.771,9180,3.055,0.0102878
+camp-fast,com.fs.starfarer.api.impl.campaign.econ.MS_redwingsMarketHandlerPlugin,Shadowyards (Wisp)-0.9.6-rc1-Wisp-008/jars/SHI.jar,91.853,9180,0.114,0.009971
+camp-fast,data.hullmods.MEM_OriginWeaponChecker$1,MechExpansionModule-dev 26-10-22/jars/MEM.jar,89.571,9180,0.417,0.0097233
+camp-fast,nomadic_survival.campaign.intel.AnomalyIntel,Nomadic Survival-1.5.0/jars/NomadicSurvival.jar,88.435,9180,0.641,0.0096
+camp-fast,org.magiclib.paintjobs.appliers.MagicPaintjobCampaignApplier,MagicLib-1.6.4/jars/MagicLib.jar,88.311,9180,0.126,0.0095865
+camp-fast,data.scripts.claudecores.rogue.RogueManager,unknown,86.646,9180,21.142,0.0094058
+camp-fast,com.fs.starfarer.api.impl.campaign.abilities.SustainedBurnAbility,starfarer.api.jar,83.547,276332,0.659,0.0090694
+camp-fast,com.fs.starfarer.api.impl.campaign.command.WarSimScript,starfarer.api.jar,81.839,9180,0.553,0.008884
+camp-fast,lunalib.lunaUtil.campaign.LunaCampaignRenderer,LunaLib-2.1.0/jars/LunaLib.jar,75.032,9180,2.442,0.008145
+camp-fast,com.fs.starfarer.api.impl.campaign.intel.bar.events.BarEventManager,starfarer.api.jar,74.178,9180,63.772,0.0080523
+camp-fast,roguePlanets.EmberFallScript,Rogue Planets-1.2.3/jars/RoguePlanets.jar,73.301,9180,7.412,0.0079571
+camp-fast,data.kaysaar.aotd.tot.scripts.trade.route.AoTDEconomyRouteManager,zz AoTD - Theory of Toolbox - Scheduler Fork-2.0.2-spp3/jars/AoTDToolboxTheory.jar,66.464,9180,38.030,0.0072149
+camp-fast,kmlib.starsector.ui.map.icons.MapIconReseater,Klark Morrigan's Library (KMLib)-0.5.2/jars/KMLib.jar,59.133,9180,0.173,0.0064191
+camp-fast,eventlogger.EventLoggerScript,Event Logger-1.6.2/jars/EventLogger.jar,58.849,9180,2.052,0.0063883
+camp-fast,org.widehorizons.campaign.terrain.WHStrangeHyperspace,Wide Horizons-1.5.3a/jars/WideHorizons.jar,57.612,9180,5.852,0.006254
+camp-fast,ashlib.data.plugins.events.AshlibBaseEventManager,Ashlib-2.3.1/jars/ashlib.jar,57.071,9180,0.270,0.0061953
+camp-fast,com.fs.starfarer.api.impl.campaign.intel.PersonBountyManager,starfarer.api.jar,54.963,9180,0.105,0.0059665
+camp-fast,com.dp.mnemonicutils.sensors.MnemonicSensorsEveryFrameScript,MnemonicUtils-0.5.1/jars/MnemonicUtils.jar,54.916,9180,0.163,0.0059614
+camp-fast,assortment_of_things.abyss.scripts.ForceNegAbyssalRep,Random Assortment of Things-3.5.0/jars/RandomAssortmentofThings.jar,54.519,9180,0.679,0.0059183
+camp-fast,boggled.scripts.BoggledAotDEveryFrameScript,Terraforming & Station Construction-11.0.0/jar/BoggledTerraformingAndStationConstruction.jar,51.870,9180,0.085,0.0056307
+camp-fast,niko.MCTE.scripts.everyFrames.campaign.MCTE_terrainCodexLinkAdder,More Combat Terrain Effects-1.13.1a/jars/niko_MCTE.jar,49.690,9180,0.137,0.0053941
+camp-fast,intelrenewed.PopupMuter,Intel Renewed-1.0.9/jars/IntelRenewed.jar,49.446,9180,0.167,0.0053676
+camp-fast,com.fs.starfarer.api.impl.campaign.intel.bar.PortsideBarData,starfarer.api.jar,48.051,9180,0.469,0.0052161
+camp-fast,com.fs.starfarer.api.impl.campaign.skills.FieldRepairsScript,starfarer.api.jar,48.007,9180,0.445,0.0052114
+camp-reload,com.fs.starfarer.api.impl.campaign.CoreScript,starfarer.api.jar,2608.598,8160,15.805,0.6381111
+camp-reload,roiderUnion.hullmods.PhasenetTowScriptAdder,Roider Union-2.3.2/jars/RoiderUnion.jar,2029.299,8160,0.921,0.4964039
+camp-reload,data.scripts.campaign.KadurBlueprintStocker,Kadur Remnant-3.2.4support4/jars/KadurRemnant.jar,1389.890,8160,0.976,0.3399927
+camp-reload,lostsector.campaign.quests.util.QuestStageManager,Lost.Sector-1.0.b/jars/Lost.Sector.jar,1105.119,8160,0.774,0.2703324
+camp-reload,com.slaythesector.world.RunWatchScript,Slay the Sector-0.5.4/jars/SlayTheSector.jar,891.781,8160,1.025,0.218146
+camp-reload,kmu.maplayers.politicalmap.refresh.PoliticalMapSectorWatcher,Klark Morrigan's Utilities (KMU)-0.2.1/jars/KMU.jar,633.720,8160,29.360,0.1550196
+camp-reload,data.scripts.everyFrames.niko_MPC_satelliteFleetProximityChecker,What we left behind-4.5.3/jars/niko_morePlanetaryConditions.jar,523.232,1175040,0.548,0.1279922
+camp-reload,data.kaysaar.aotd.tot.stablestructures.AoTDStableStructureAdvanceScript,zz AoTD - Theory of Toolbox - Scheduler Fork-2.0.2-spp3/jars/AoTDToolboxTheory.jar,414.397,8160,0.533,0.1013691
+camp-reload,data.scripts.everyFrames.niko_MPC_entityStatusChecker,What we left behind-4.5.3/jars/niko_morePlanetaryConditions.jar,363.033,1175040,0.427,0.0888045
+camp-reload,data.scripts.world.fleets.CFU_pantuFleet,Tiangong United Ship Design Bureau-2.5.9-en1/jars/TGZW.jar,353.982,8160,7.341,0.0865905
+camp-reload,kmu.maplayers.base.refresh.MapSubstrateSectorWatcher,Klark Morrigan's Utilities (KMU)-0.2.1/jars/KMU.jar,321.623,8160,14.060,0.0786749
+camp-reload,second_in_command.SCData,Second-in-Command-2.2.0/jars/SecondInCommand.jar,299.167,169063,0.519,0.0731818
+camp-reload,org.aero.scanThoseGates.campaign.abilities.GateScanner,Scan Those Gates-1.5.8/jars/ScanThoseGates.jar,295.622,8160,3.973,0.0723146
+camp-reload,exerelin.campaign.ai.StrategicAI,Nexerelin-0.12.3d/jars/ExerelinCore.jar,272.807,579360,26.956,0.0667336
+camp-reload,exerelin.campaign.DiplomacyManager,Nexerelin-0.12.3d/jars/ExerelinCore.jar,242.023,8160,2.349,0.0592033
+camp-reload,data.scripts.everyFrames.niko_MPC_gracePeriodDecrementer,What we left behind-4.5.3/jars/niko_morePlanetaryConditions.jar,221.023,1175040,0.131,0.0540663
+camp-reload,data.scripts.world.fleets.CFU_artificerGuardFleet,Tiangong United Ship Design Bureau-2.5.9-en1/jars/TGZW.jar,199.022,8160,4.300,0.0486844
+camp-reload,data.hullmods.KE_Delicacy_Fleet_Manager.KE_UE_Delicacy_FleetListener,Kwin's Sector Industry Compilation-1.0.5/jars/KwinExpand.jar,190.608,8160,3.433,0.0466262
+camp-reload,data.plugins.qolp_clock,QoL Pack-1.5.2/jars/QoLPack.jar,181.285,8160,0.237,0.0443456
+camp-reload,shiptrophy.StoryPointGeneratorScript,Hall of Triumph-2.5.7/jars/HallOfTriumph.jar,173.411,8160,20.601,0.0424195
+camp-reload,org.widehorizons.campaign.tuning.WHMissionTimeScaling$Maintainer,Wide Horizons-1.5.3a/jars/WideHorizons.jar,153.907,8160,0.651,0.0376485
+camp-reload,exerelin.campaign.intel.Nex_PunitiveExpeditionManager,Nexerelin-0.12.3d/jars/ExerelinCore.jar,151.481,8160,0.484,0.037055
+camp-reload,data.scripts.claudecores.rogue.RogueManager,unknown,136.622,8160,14.578,0.0334203
+camp-reload,roguePlanets.EmberFallScript,Rogue Planets-1.2.3/jars/RoguePlanets.jar,130.230,8160,8.127,0.0318567
+camp-reload,data.kaysaar.aotd.vok.scripts.coreui.PlanetBackgroundTracker,AoTD- Vaults of Knowledge-6.0.1/jars/Vok.jar,126.991,8160,0.181,0.0310643
+camp-reload,lostsector.campaign.fleets.KestevenScavenger,Lost.Sector-1.0.b/jars/Lost.Sector.jar,126.811,8160,45.659,0.0310203
+camp-reload,data.kaysaar.aotd.tot.scripts.trade.route.AoTDEconomyRouteManager,zz AoTD - Theory of Toolbox - Scheduler Fork-2.0.2-spp3/jars/AoTDToolboxTheory.jar,126.559,8160,34.597,0.0309587
+camp-reload,data.scripts.campaign.dpl_system_defense_plugin,Domain Phase Lab-1.7.2/jars/dpl_phase_lab.jar,125.475,8160,0.777,0.0306935
+camp-reload,lunalib.lunaUtil.campaign.LunaCampaignRenderer,LunaLib-2.1.0/jars/LunaLib.jar,120.112,8160,2.960,0.0293816
+camp-reload,com.fs.starfarer.api.impl.campaign.econ.MS_redwingsMarketHandlerPlugin,Shadowyards (Wisp)-0.9.6-rc1-Wisp-008/jars/SHI.jar,119.482,8160,0.490,0.0292275
+camp-reload,data.scripts.campaign.SWP_MarketRiggerScript,Ship_Weapon Pack-1.17.0/jars/SWP.jar,119.112,8160,49.583,0.029137
+camp-reload,com.fs.starfarer.api.impl.campaign.abilities.TransponderAbility,starfarer.api.jar,112.015,358612,0.444,0.0274009
+camp-reload,com.fs.starfarer.api.impl.campaign.command.WarSimScript,starfarer.api.jar,102.262,8160,0.395,0.0250152
+camp-reload,assortment_of_things.abyss.scripts.ForceNegAbyssalRep,Random Assortment of Things-3.5.0/jars/RandomAssortmentofThings.jar,98.997,8160,1.131,0.0242165
+camp-reload,org.magiclib.achievements.MagicAchievementRunner,MagicLib-1.6.4/jars/MagicLib.jar,95.512,8160,1.098,0.023364
+camp-reload,org.magiclib.paintjobs.appliers.MagicPaintjobCampaignApplier,MagicLib-1.6.4/jars/MagicLib.jar,89.933,8160,0.457,0.0219993
+camp-reload,lostsector.campaign.fleets.BlackOpsManager,Lost.Sector-1.0.b/jars/Lost.Sector.jar,86.727,8160,8.989,0.021215
+camp-reload,eventlogger.EventLoggerScript,Event Logger-1.6.2/jars/EventLogger.jar,86.209,8160,1.541,0.0210883
+camp-reload,nomadic_survival.campaign.intel.AnomalyIntel,Nomadic Survival-1.5.0/jars/NomadicSurvival.jar,78.200,8160,0.397,0.0191292
+camp-reload,com.fs.starfarer.api.impl.campaign.intel.GenericMissionManager,starfarer.api.jar,75.488,8160,4.072,0.0184658
+camp-reload,data.scripts.claudecores.cim.CimWatcher,unknown,74.930,8160,0.564,0.0183293
+camp-reload,org.boxutil.backends.core.gameloop.BUtil_CampaignEFS,BoxUtil-1.6.3/jars/backends/BoxUtilImpl.jar,72.511,8160,0.648,0.0177375
+camp-reload,shiptrophy.campaign.GanEdenQuestScript,Hall of Triumph-2.5.7/jars/HallOfTriumph.jar,68.826,8160,1.119,0.0168361
+camp-reload,ashlib.data.plugins.events.AshlibBaseEventManager,Ashlib-2.3.1/jars/ashlib.jar,61.488,8160,0.286,0.0150411
+camp-reload,org.widehorizons.campaign.terrain.WHStrangeHyperspace,Wide Horizons-1.5.3a/jars/WideHorizons.jar,60.775,8160,5.257,0.0148667
+camp-reload,com.fs.starfarer.api.impl.campaign.abilities.SustainedBurnAbility,starfarer.api.jar,59.114,270093,0.122,0.0144604
+camp-reload,data.scripts.KoHLoreModPlugin$MercyPatrolController,Knights Hospitallar-0.1.0/jars/KnightsHospitallar.jar,57.914,8160,0.175,0.0141668
+camp-reload,com.fs.starfarer.api.impl.campaign.abilities.EmergencyBurnAbility,starfarer.api.jar,57.217,252381,3.684,0.0139963
+camp-reload,data.scripts.world.campaign.tania_mission_unlocker_per_rep,Navarchy of Tania-1.5.0/jars/tania.jar,56.502,8160,0.444,0.0138214
+camp-reload,kmlib.starsector.ui.map.icons.MapIconReseater,Klark Morrigan's Library (KMLib)-0.5.2/jars/KMLib.jar,56.299,8160,0.107,0.0137718
+trial-fast2,com.fs.starfarer.api.impl.campaign.skills.NeuralLinkScript,starfarer.api.jar,22.136,5580,0.115,0.0039706
+trial-fast2,com.fs.starfarer.api.impl.campaign.skills.ElectronicWarfareScript,starfarer.api.jar,22.050,5580,0.086,0.0039552
+trial-fast2,com.fs.starfarer.api.impl.campaign.skills.CoordinatedManeuversScript,starfarer.api.jar,16.155,5580,0.155,0.0028978
+trial-fast2,com.fs.starfarer.api.impl.campaign.skills.CommRelayScript,starfarer.api.jar,14.924,5580,0.094,0.002677
+trial-fast2,data.scripts.plugins.TestCombatPlugin,unknown,2.799,5580,0.096,0.0005021
+trial-fast2,benchmark.Trial$1,ReloadScenario.jar,2.532,5580,0.104,0.0004542
+trial-base2,com.fs.starfarer.api.impl.campaign.skills.NeuralLinkScript,starfarer.api.jar,22.277,5760,0.122,0.0038615
+trial-base2,com.fs.starfarer.api.impl.campaign.skills.ElectronicWarfareScript,starfarer.api.jar,22.113,5760,0.144,0.0038331
+trial-base2,com.fs.starfarer.api.impl.campaign.skills.CommRelayScript,starfarer.api.jar,15.498,5760,0.101,0.0026864
+trial-base2,com.fs.starfarer.api.impl.campaign.skills.CoordinatedManeuversScript,starfarer.api.jar,15.363,5760,0.088,0.002663
+trial-base2,data.scripts.plugins.TestCombatPlugin,unknown,2.579,5760,0.030,0.000447
+trial-base2,benchmark.Trial$1,ReloadScenario.jar,2.338,5760,0.084,0.0004053
