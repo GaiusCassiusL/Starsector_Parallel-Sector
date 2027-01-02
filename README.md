@@ -1,4 +1,4 @@
-# Parallel Sector 0.7.0
+# Parallel Sector 0.7.0 (Work in Progress)
 
 Parallel Sector is a Java 28 performance agent for Starsector 0.98.5a-RC10 on Windows 11. It moves selected calculations to background workers while the game thread handles simulation updates, mod callbacks and rendering.
 
