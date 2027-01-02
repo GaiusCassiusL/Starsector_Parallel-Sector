@@ -26,34 +26,42 @@ public class BatchTest {
         var math=Class.forName("com.fs.starfarer.prototype.Utils");
         var direction=math.getMethod("o00000",float.class);
         var rng=new Random(6213);
-        float[] a=new float[1024],rate=new float[a.length];
+        float[] a=new float[1024],rate=new float[a.length],period=rate.clone(),radius=rate.clone();
         OrbitBatch.frame(.05f,0);
         OrbitBatch.local();
         for(int i=0;i<a.length;i++) {
             a[i]=rng.nextFloat(0,360);
-            rate[i]=rng.nextFloat(0,100);
-            OrbitBatch.record(a[i],rate[i]);
+            radius[i]=rng.nextFloat(.01f,50000);
+            period[i]=rng.nextFloat(.1f,5000)*(i%4==0?-1:1);
+            float circumference=6.2831855f*radius[i];
+            rate[i]=360f/(circumference/(circumference/period[i]));
+            OrbitBatch.record(a[i],radius[i],period[i]);
         }
         float days=.025f;
         OrbitBatch.frame(days,1);
         OrbitBatch.local();
         ready(OrbitBatch.class);
         for(int i=0;i<a.length;i++) {
+            float speed=OrbitBatch.rate(radius[i],period[i]);
+            require(Float.floatToRawIntBits(speed)==Float.floatToRawIntBits(rate[i]));
+            require(Float.isNaN(OrbitBatch.rate(Math.nextUp(radius[i]),period[i])));
+            require(Float.isNaN(OrbitBatch.rate(radius[i],-period[i])));
+            require(OrbitBatch.verifyRate(rate[i],speed)==rate[i]);
             float angle=a[i]-rate[i]*days+(i%7==0?1:0);
             Vector2f expected=(Vector2f)direction.invoke(null,angle);
             OrbitBatch.arm();
             Vector2f result=(Vector2f)direction.invoke(null,angle);
             require(expected!=result && expected.equals(result));
-            OrbitBatch.record(angle,rate[i]);
+            OrbitBatch.record(angle,radius[i],period[i]);
         }
         var state=get(OrbitBatch.class,"state");
         require((long)get(state,"hits")==877 && (long)get(state,"changed")==147);
         OrbitBatch.frame(.001f,9);
         ready(OrbitBatch.class);
-        for(int i=0;i<256;i++)OrbitBatch.record(a[i],rate[i]);
+        for(int i=0;i<256;i++)OrbitBatch.record(a[i],radius[i],period[i]);
         OrbitBatch.frame(.001f,10);
         ready(OrbitBatch.class);
-        for(int i=0;i<128;i++)OrbitBatch.record(a[i]+2,rate[i]);
+        for(int i=0;i<128;i++)OrbitBatch.record(a[i]+2,radius[i],period[i]);
         OrbitBatch.frame(.001f,69);
         ready(OrbitBatch.class);
         for(int i=0;i<256;i++) {
@@ -61,7 +69,7 @@ public class BatchTest {
             OrbitBatch.arm();
             var result=(Vector2f)direction.invoke(null,angle);
             require(result.equals(direction.invoke(null,angle)));
-            OrbitBatch.record(angle,rate[i]);
+            OrbitBatch.record(angle,radius[i],period[i]);
         }
         require((long)get(state,"hits")==877+256);
         require((long)get(state,"errors")==0);
@@ -102,6 +110,21 @@ public class BatchTest {
         Object state=get(CombatBatch.class,"state");
         require((long)get(state,"queries")>800 && (long)get(state,"removals")>400);
         require((long)get(state,"errors")==0 && (long)get(state,"changed")>0);
+        require((long)get(state,"ordered")>=n);
+        // Artificially expose only a prefix and ensure a later rectangle never
+        // queries the in-progress hash table.
+        var job=get(state,"job");
+        var done=job.getClass().getSuperclass().getDeclaredField("done");
+        var published=job.getClass().getDeclaredField("ready");
+        var cursor=state.getClass().getDeclaredField("cursor");
+        done.setAccessible(true);published.setAccessible(true);cursor.setAccessible(true);
+        published.setInt(job,1);cursor.setInt(state,0);done.setBoolean(job,false);
+        try {
+            int ox=(int)get(job,"ox"),oy=(int)get(job,"oy");
+            float cell=(float)get(job,"cell");
+            require(CombatBatch.lookup(p[0].x,p[0].y,w[0],h[0],ox,oy,cell,true)==0);
+            require(CombatBatch.lookup(p[1].x,p[1].y,w[1],h[1],ox,oy,cell,true)<0);
+        } finally { done.setBoolean(job,true); }
     }
 
     static void sweeps() throws Exception {
@@ -193,7 +216,102 @@ public class BatchTest {
         FleetSearch.actual(list,list.getFirst());
         FleetSearch.early(list.getFirst());
         FleetSearch.actual(list,list.getFirst());
-        require((long)get(get(FleetSearch.class,"state"),"reused")>0);
+        Object state=get(FleetSearch.class,"state");
+        require((long)get(state,"reused")>0);
+        FleetSearchTest.ready();
+        var tracker=new com.fs.starfarer.util.IntervalTracker(1,1);
+        FleetSearch.actual(list,list.getFirst(),tracker);
+        FleetSearch.frame(.1f,1f);
+        FleetSearch.anticipate(list.getFirst(),1f);
+        require(get(state,"forecast")==null);
+        FleetSearch.anticipate(list.getFirst(),9f);
+        require(get(state,"forecast")==null);
+        FleetSearch.anticipate(list.getFirst(),10f);
+        require(get(state,"forecast")!=null && !tracker.intervalElapsed());
+        FleetSearchTest.ready();
+        FleetSearch.early(list.getFirst());
+        FleetSearch.actual(list,list.getFirst(),tracker);
+        require((long)get(state,"claimed")==1 && (long)get(state,"reused")==2);
+        vec[1].x+=7;
+        FleetSearch.arm(list.get(1),list.getFirst());
+        require(FleetSearch.probe(vec[1],vec[0])<0);
+        FleetSearch.leave();
+        tracker.advance(1f);
+        FleetSearch.anticipate(list.getFirst(),1f);
+        require(get(state,"forecast")==null && tracker.intervalElapsed());
+        // Learn three consecutive observers with the last due next frame.
+        var observers=new ArrayList<Object>();
+        var occupied=new HashSet<Integer>();
+        for(Object f:list)if(occupied.add(System.identityHashCode(f)&2047)) {
+            observers.add(f);
+            if(observers.size()==3)break;
+        }
+        var timers=new ArrayList<com.fs.starfarer.util.IntervalTracker>();
+        FleetSearch.frame(.1f,1f);
+        for(Object f:observers) {
+            var timer=new com.fs.starfarer.util.IntervalTracker(10,10);
+            timers.add(timer);
+            FleetSearch.actual(list,f,timer);
+            FleetSearch.anticipate(f,1);
+        }
+        timers.getLast().forceCurrInterval(.1f);
+        FleetSearch.frame(.1f,1f);
+        FleetSearch.anticipate(observers.getFirst(),1);
+        Object forecast=get(state,"forecast");
+        require(forecast!=null && (int)get(state,"lead")==2);
+        FleetSearch.anticipate(observers.get(1),1);
+        require(get(state,"forecast")==forecast);
+        FleetSearchTest.ready();
+        FleetSearch.anticipate(observers.getLast(),1);
+        FleetSearch.early(observers.getLast());
+        FleetSearch.actual(list,observers.getLast(),timers.getLast());
+        require((long)get(state,"claimed")==2 && (long)get(state,"advanced")==1);
+    }
+
+    @SuppressWarnings("unchecked")
+    static void locationIndex() throws Exception {
+        var type=Class.forName("com.fs.starfarer.campaign.econ.reach.ReachEconomy");
+        var api=com.fs.starfarer.api.campaign.econ.MarketAPI.class;
+        var location=com.fs.starfarer.api.campaign.LocationAPI.class;
+        var system=Class.forName("com.fs.starfarer.campaign.StarSystem");
+        Object sys=ModTest.allocate(system);
+        CampaignTest.put(system,sys,"baseName","Capital I");
+        var engine=type.getConstructor().newInstance();
+        var markets=(List<Object>)get(engine,"markets");
+        int[] calls={0,0};
+        for(int i=0;i<5;i++){
+            String name="id"+i;
+            markets.add(java.lang.reflect.Proxy.newProxyInstance(api.getClassLoader(),new Class[]{api},
+                (self,method,args)->switch(method.getName()) {
+                    case "getContainingLocation"->{calls[0]++;yield sys;}
+                    case "getId"->{calls[1]++;yield name;}
+                    default->throw new AssertionError(method);
+                }));
+        }
+        var dirty=type.getMethod("setLocationCacheNeedsUpdate",boolean.class);
+        var lookup=type.getMethod("getMarkets",location);
+        var id=system.getMethod("getId");
+        var previous=Locale.getDefault();
+        try {
+            List<Object> prior=null;
+            for(Locale locale:List.of(Locale.ROOT,Locale.forLanguageTag("tr"),Locale.ROOT)) {
+                Locale.setDefault(locale);
+                dirty.invoke(engine,true);
+                var found=(List<Object>)lookup.invoke(engine,sys);
+                require(found.getClass()==ArrayList.class && found.size()==5 && found!=prior);
+                for(int i=0;i<5;i++)require(found.get(i)==markets.get(i));
+                require(found==lookup.invoke(engine,sys));
+                if(prior!=null)require(prior.isEmpty());
+                require(id.invoke(sys).equals("Capital I".toLowerCase(locale)) && id.invoke(sys)!=id.invoke(sys));
+                found.clear();
+                prior=found;
+                Collections.reverse(markets);
+            }
+            require(calls[0]==45 && calls[1]==15);
+        } finally {Locale.setDefault(previous);}
+        require((boolean)get(ReachIndex.class,"known") && (boolean)get(ReachIndex.class,"enabled"));
+        require(!ReachIndex.append(new HashMap<>(),"x",sys));
+        System.out.println("Market index OK");
     }
 
     static void markets() throws Exception {
@@ -279,6 +397,30 @@ public class BatchTest {
         require(get.invoke(variant)!=buf);
         System.out.println("Fleet loop snapshots OK");
     }
+    @SuppressWarnings("unchecked")
+    static void candidateGenerations() throws Exception {
+        var items=new ArrayList<Object>();
+        for(int i=0;i<1000;i++)items.add(new Object());
+        var outer=new CandidateSet();
+        outer.addAll(items);
+        var inner=new CandidateSet();
+        inner.addAll(items.subList(0,40));
+        require(!outer.add(items.get(5)));
+        require(drain(inner.iterator()).equals(items.subList(0,40)));
+        var snapshot=outer.iterator();
+        var local=(ThreadLocal<int[]>)get(CandidateSet.class,"TABLE");
+        int[] slots=local.get();
+        require(slots!=null && slots.length>1000);
+        int size=slots.length-1;
+        Arrays.fill(slots,size|100);
+        slots[size]=-size;
+        var small=new CandidateSet();
+        small.addAll(items.subList(30,50));
+        require(!small.add(items.get(49)));
+        require(drain(small.iterator()).equals(items.subList(30,50)));
+        require(drain(snapshot).equals(items));
+    }
+
     static void collections() {
         var data=new LinkedHashMap<String,Object>();
         data.put("Aa",123);
@@ -305,9 +447,11 @@ public class BatchTest {
         orbit();
         combat();
         if((boolean)get(ProximityBatch.class,"enabled")) {
+            candidateGenerations();
             sweeps();
             proximity();
             markets();
+            locationIndex();
             if((boolean)get(HotLoops.class,"buffers"))fleetBuffers();
         }
         var timer=get(Class.forName("parallelsector.PreciseWait"),"instance");

@@ -76,6 +76,42 @@ public class LookAhead {
             tick(a,b,k,k+4);
             pool.submit(()->{}).get();
         }
+        // Keep a blocked worker two consecutive strips behind. The earlier
+        // prediction must survive a later submit until its inputs are checked.
+        Topology.adaptive=true;
+        Topology.plan=Topology.choose(24,24,8,2,true);
+        var ahead=new Weather.Ahead();
+        var scratch=new Weather.Scratch();
+        var pair=new Weather.Ahead();
+        if(!scratch.capture(x,y,0,4) || pair.take(scratch))throw new AssertionError("first strip");
+        pair.submit(x,y,4,4,24);
+        pool.submit(()->{}).get();
+        if(pair.tile.width!=4 || !scratch.capture(x,y,4,8) || !pair.take(scratch))
+            throw new AssertionError("pair miss");
+        pair.submit(x,y,8,4,24);
+        if(pair.attempts!=1 || !scratch.capture(x,y,8,12) || pair.take(scratch))
+            throw new AssertionError("redundant prediction");
+        pair.submit(x,y,12,4,24);
+        pool.submit(()->{}).get();
+        if(pair.tile.width!=16 || pair.attempts!=2)throw new AssertionError("longer run");
+        var hold=new CountDownLatch(1);
+        var waiting=pool.submit(()->hold.await(5,TimeUnit.SECONDS));
+        try {
+            for(int k=0;k<=12;k+=4) {
+                if(!scratch.capture(x,y,k,k+4) || ahead.take(scratch))throw new AssertionError("blocked job");
+                if(k==0) ahead.submit(x,y,4,4,24);
+            }
+            if(ahead.delay!=2)throw new AssertionError("missing lead");
+        } finally {hold.countDown();}
+        if(!waiting.get())throw new AssertionError("speculation waited");
+        pool.submit(()->{}).get();
+        ahead.submit(x,y,20,4,24);
+        pool.submit(()->{}).get();
+        if(ahead.tile.from!=28)throw new AssertionError("unexpected tile");
+        ahead.submit(x,y,24,4,24);
+        if(!scratch.capture(x,y,28,32) || !ahead.take(scratch))throw new AssertionError("lost forecast");
+        if(!scratch.capture(x,y,0,4) || ahead.take(scratch) || ahead.delay!=0)
+            throw new AssertionError("wrap");
         System.out.println("Lookahead OK");
     }
 }

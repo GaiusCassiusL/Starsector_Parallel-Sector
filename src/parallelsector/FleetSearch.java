@@ -42,7 +42,7 @@ public final class FleetSearch {
                 sign[i]=edge[i]>range[i] ? 1 : edge[i]==range[i] ? 0 : -1;
                 // Publish the ordered scan before building the optional spatial
                 // index. A later failure cannot change a completed prefix.
-                if((i&31)==31)ready=i+1;
+                if(i==7 || (i&31)==31)ready=i+1;
             }
         }
     }
@@ -54,13 +54,96 @@ public final class FleetSearch {
         Access access;
         boolean active,armed;
         final Hint[] hints=new Hint[2048];
-        Hint predicted;
+        Hint predicted,forecast,last;
+        Clock clock;
+        boolean unavailable;
+        float frameSeconds,frameDays;
+        int lead;
+        long scheduled,claimed,advanced;
         long early,reused;
         int cursor,index=-1;
         long submitted,pairs,busy,small,unsupported,late,miss,hits,checked,accepted,excluded,mismatches;
         State() { Arrays.fill(range,Float.NaN); }
     }
-    private record Hint(WeakReference<Object> observer,WeakReference<List<?>> list) {}
+    private static final class Hint {
+        final WeakReference<Object> observer,tracker;
+        final WeakReference<List<?>> list;
+        int next=-1;
+        Hint(Object observer,List<?> list,Object tracker) {
+            this.observer=new WeakReference<>(observer);
+            this.list=new WeakReference<>(list);
+            this.tracker=new WeakReference<>(tracker);
+        }
+    }
+    // Main-thread reads only. Never invoke advance, intervalElapsed, entity or AI
+    // methods speculatively. A changed tracker can only waste a prediction.
+    private record Clock(Class<?> type,VarHandle elapsed,VarHandle duration,VarHandle fired) {
+        static Clock resolve() throws ReflectiveOperationException {
+            Class<?> t=Class.forName("com.fs.starfarer.util.IntervalTracker",false,FleetSearch.class.getClassLoader());
+            var l=MethodHandles.privateLookupIn(t,MethodHandles.lookup());
+            return new Clock(t,l.findVarHandle(t,"elapsed",float.class),
+                l.findVarHandle(t,"currInterval",float.class),l.findVarHandle(t,"intervalElapsed",boolean.class));
+        }
+        boolean due(Hint hint,float amount) {
+            if(hint==null)return false;
+            Object t=hint.tracker.get();
+            return t!=null && t.getClass()==type && !(boolean)fired.get(t) &&
+                (float)elapsed.get(t)+amount >= (float)duration.get(t);
+        }
+    }
+    // Learn the order of recurring scans. At most one outstanding snapshot.
+    // Prefer the current fleet, otherwise try up to three later observers while
+    // this fleet is still advancing. No state from the worker determines whether
+    // the interval fires. The original gate and list lookup must both agree.
+    public static void frame(float days,float seconds) {
+        if(owner.get()!=Thread.currentThread())return;
+        state.frameDays=days;
+        state.frameSeconds=seconds;
+        state.forecast=state.last=null;
+    }
+    public static void anticipate(Object fleet,float seconds) {
+        if(!enabled || !Topology.adaptive || owner.get()!=Thread.currentThread() || !(seconds>0))return;
+        State s=state;
+        if(s.unavailable || !(s.frameSeconds>0) || !(s.frameDays>0))return;
+        // CampaignFleet.advance uses seconds. ModularFleetAI passes days to
+        // TacticalModule. Remote groups may get a multiple of the frame time.
+        float amount=seconds==s.frameSeconds?s.frameDays:s.frameDays*(seconds/s.frameSeconds);
+        int index=bucket(fleet);
+        Hint h=s.hints[index];
+        if(h==null || !h.observer.refersTo(fleet))return;
+        if(s.last!=null)s.last.next=index;
+        s.last=h;
+        if(s.forecast!=null) {
+            if(s.forecast==h) {s.lead=0;return;}
+            if(s.lead>1 && !s.clock.due(h,amount)) {s.lead--;return;}
+            s.forecast=null;
+        }
+        if(s.clock==null) {
+            try {s.clock=Clock.resolve();}
+            catch(ReflectiveOperationException | RuntimeException | LinkageError ex) {
+                s.unavailable=true;
+                Agent.log("Fleet schedule unavailable, using interval gate");
+                return;
+            }
+        }
+        int lead=0;
+        while(!s.clock.due(h,amount)) {
+            if(lead==3 || h.next<0 || h.next==index)return;
+            h=s.hints[h.next];
+            if(h==null)return;
+            lead++;
+        }
+        Object observer=h.observer.get();
+        List<?> list=h.list.get();
+        if(observer==null || list==null)return;
+        begin(list,observer);
+        if(s.active) {
+            s.forecast=h;
+            s.lead=lead;
+            s.scheduled++;
+            if(lead>1)s.advanced++;
+        }
+    }
     private static int bucket(Object observer) {return System.identityHashCode(observer)&2047;}
 
     // The interval gate opens before ability, terrain, avoidance and memory callbacks.
@@ -73,17 +156,23 @@ public final class FleetSearch {
         if(hint==null || !hint.observer.refersTo(observer))return;
         List<?> list=hint.list.get();
         if(list==null || list.size()<minimum)return;
-        begin(list,observer);
+        if(hint==s.forecast && s.active)s.claimed++;
+        else begin(list,observer);
+        s.forecast=null;
         if(s.active) {s.predicted=hint;s.early++;}
     }
 
     public static void actual(List<?> list,Object observer) {
+        actual(list,observer,null);
+    }
+    public static void actual(List<?> list,Object observer,Object tracker) {
         if(!enabled)return;
         if(owner.get()==Thread.currentThread()) {
             State s=state;
             Hint predicted=s.predicted;
             s.predicted=null;
-            if(predicted!=null && predicted.observer.refersTo(observer) && predicted.list.refersTo(list) && s.active) {
+            if(predicted!=null && predicted.observer.refersTo(observer) && predicted.list.refersTo(list) &&
+                    predicted.tracker.refersTo(tracker) && s.active) {
                 s.reused++;
                 return;
             }
@@ -101,8 +190,8 @@ public final class FleetSearch {
         if(owner.get()==Thread.currentThread() && (state.active || Topology.adaptive)) {
             int i=bucket(observer);
             Hint old=state.hints[i];
-            if(old==null || !old.observer.refersTo(observer) || !old.list.refersTo(list))
-                state.hints[i]=new Hint(new WeakReference<>(observer),new WeakReference<>(list));
+            if(old==null || !old.observer.refersTo(observer) || !old.list.refersTo(list) || !old.tracker.refersTo(tracker))
+                state.hints[i]=new Hint(observer,list,tracker);
         }
     }
 
@@ -177,6 +266,7 @@ public final class FleetSearch {
         if(owner.get()!=t && !owner.compareAndSet(null,t)) return;
         State s=state;
         s.active=s.armed=false;
+        s.forecast=null;
         s.index=-1;
         Job j=s.job;
         if(!j.done) { s.busy++; return; }
@@ -288,6 +378,7 @@ public final class FleetSearch {
 
     private static void report() {
         State s=state;
+        Agent.log("Fleet schedule scheduled="+s.scheduled+" claimed="+s.claimed+" advanced="+s.advanced);
         Agent.log("Tactical lookahead early="+s.early+" reused="+s.reused);
         Agent.log("Fleet search submitted="+s.submitted+" completed="+completed+" pairs="+s.pairs+
             " busy="+s.busy+" small="+s.small+" unsupported="+s.unsupported+" late="+s.late+

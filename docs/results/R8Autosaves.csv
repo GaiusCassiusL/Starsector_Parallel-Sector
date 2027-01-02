@@ -1,0 +1,4 @@
+trial,ordinal,log_start_ms,log_end_ms,save_ms,frame_end_s,frame_ms,main_cpu_ms,harness_restore_observed
+r8-soak,1,2512702,2523580,10878,2411.758,11837.024,11640.625,False
+r8-soak,2,4924252,4935823,11571,4823.989,12233.198,12125.0,False
+r8-guard,1,2562335,2573828,11493,2412.639,12722.374,12265.625,True

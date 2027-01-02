@@ -187,13 +187,17 @@ def chain():
                               "campaign/CampaignEngine","prototype/Utils","combat/E/G","combat/E/A")):
                 raise RuntimeError("Incomplete batch checks")
             if profile.startswith("adaptive") and not all(s in text for s in (
-                    "Sweep predictions OK","Adaptive predictions OK","Verified com/fs/starfarer/campaign/ai/TacticalModule",
+                    "Sweep predictions OK","Adaptive predictions OK","Market index OK",
+                    "APPLIED economyGroupIndexReachEconomy to com/fs/starfarer/campaign/econ/reach/ReachEconomy",
+                    "Verified com/fs/starfarer/campaign/econ/reach/ReachEconomy","Verified com/fs/starfarer/campaign/ai/TacticalModule",
                     "APPLIED fleetEncounterGeometry to com/fs/starfarer/campaign/BaseLocation",
                     "Verified com/fs/starfarer/campaign/econ/reach/CommodityMarketData$o",
                     "detected=true", "adaptive=true")):
                 raise RuntimeError("Incomplete adaptive checks")
             if profile=="adaptive" and not all(s in text for s in ("Fleet loop snapshots OK",
                     "Verified com/fs/starfarer/campaign/fleet/CampaignFleet",
+                    "APPLIED emptyMemoryAdvanceFastPath to com/fs/starfarer/campaign/rules/Memory",
+                    "APPLIED hyperspacePointGroups to com/fs/starfarer/campaign/rules/Memory",
                     "APPLIED fleetSensorSelection to com/fs/starfarer/campaign/fleet/CampaignFleet")):
                 raise RuntimeError("Missing fleet buffer checks")
         for mode in ("fleet-shadow","fleet","fault"):

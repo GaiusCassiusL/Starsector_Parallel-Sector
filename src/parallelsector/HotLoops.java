@@ -83,6 +83,9 @@ public final class HotLoops {
             new CodeTransform() {
                 int slot;
                 public void atStart(CodeBuilder b) {
+                    if(Topology.adaptive && FleetSearch.enabled)
+                        b.aload(0).fload(1).invokestatic(FleetHooks.HELPER,"anticipate",
+                            MethodTypeDesc.of(CD_void,CD_Object,CD_float));
                     slot=b.allocateLocal(TypeKind.REFERENCE);
                     b.aconst_null().astore(slot);
                 }

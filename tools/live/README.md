@@ -4,7 +4,7 @@ These files implement a **test harness**. Never add Scenario.jar to an ordinary 
 
 ## Isolate the game
 
-Use a disposable, physical copy of the licensed RC10 installation with the relative structure work/live/starsector-core, work/live/mikohime, work/live/mods and work/live/saves. Use fresh local caches and logs. Avoid directory junctions, symbolic links and mod configurations referring to external write paths. Copy only the saves needed. Some mods have their own persistence and online version checks. Use a disposable OS account for strict isolation of external settings. Starsector's Continue destination is a Java preference outside the game. The supplied load and save helpers restore it when a change points at this copy. Check the destination manually after a crash.
+Use a disposable, physical copy of the licensed RC10 installation with the relative structure work/live/starsector-core, work/live/mikohime, work/live/mods and work/live/saves. Use fresh local caches and logs. Avoid directory junctions, symbolic links and mod configurations referring to external write paths. Copy only the saves needed. Some mods have their own persistence and online version checks. Use a disposable OS account for strict isolation of external settings. Starsector's Continue destination is a Java preference outside the game. The campaign harness checks the destination after loading, at roughly three-second observations and on completion, including after an autosave. It restores the previous selection only if the new directory belongs to this lab. Avoid concurrent game sessions. A forced exit can interrupt restoration, so verify the destination after a crash.
 
 The Windows scripts are for the particular RC10 Mikohime layout. Review local paths and launcher flags before using them elsewhere. Under PowerShell 7 at the project root, with the bundled JDK 28 on PATH, use the following to create a fresh lab. copy.ps1 copies the core, Mikohime, mods and saves to a new directory. Allow space for the game and rebuilt caches. The script creates the required marker work/live/isolated-ps-lab. Skip the copy step if you already made and verified a disposable copy with that marker.
 
@@ -19,6 +19,50 @@ javac -cp "$core\*" -d work/scenario tools/live/*.java
 Set-Content -Encoding ascii work/scenario.mf 'Premain-Class: benchmark.Scenario'
 jar cfm "$core\Scenario.jar" work/scenario.mf -C work/scenario benchmark
 ```
+
+The offline Continue test uses simulated preferences and existing directories. Run it from the repository root after compiling the harness. Its classes stay out of Scenario.jar.
+
+```powershell
+javac -cp "work/scenario;$core\*" -d work/continue-test tools/CheckContinue.java
+java -cp "work/continue-test;work/scenario;$core\*" benchmark.CheckContinue
+```
+
+## Windows 0.8.0 trials
+
+Keep all of the isolation steps above. The frame harness, the game files and the active mod list must match across a comparison. The test copy uses `idleWhileWindowNotVisible=false` so that a background launch can reach the first unpaused campaign frame. Preserve the original setting and restore the test copy after the series. Leave the installed game unchanged.
+
+Use the published 0.7.0 JAR at `work/r8/previous.jar` for the prior-version control. The launcher checks its SHA-256 digest. The 0.7.0 and 0.8.0 tests use the same profile text. The JAR selects the version. Use `-Profile original` to keep the launcher chain and remove Parallel Sector alone.
+
+The example below assumes the Java 28 tools and Python are available. Set `$game` to the source game root, `$core` to the isolated core directory and `$slot` to the copied slot name. Choose new labels for every run.
+
+```powershell
+.\tools\live\prepare.ps1 -Game $game -Label r8-control -Profile adaptive -Slot $slot -Seconds 200 -Archived07
+.\tools\live\prepare.ps1 -Game $game -Label r8-current -Profile adaptive -Slot $slot -Seconds 200
+foreach ($trial in 'r8-control','r8-current') {
+    Push-Location $core
+    try {
+        java "@$trial.txt" 1>"$trial-stdout.txt" 2>"$trial-stderr.txt"
+        if ($LASTEXITCODE) {throw "Incomplete trial $trial"}
+    } finally {Pop-Location}
+    .\tools\live\collect.ps1 -Label $trial
+}
+python tools/live/audit.py $core work/evidence work/r8/NormalAudit.csv 10 190 r8-control=adaptive r8-current=adaptive
+python tools/live/fps.py work/evidence work/r8/NormalFPS.csv 10 190 r8-control r8-current
+python tools/live/workers.py work/evidence work/r8/Workers.csv r8-control r8-current
+python tools/live/progression.py work/evidence work/r8/Progress.csv r8-current --core $core
+```
+
+Repeat the pair in reverse order. For the separate seeded collision test, run `python tools/live/compare_grid.py $game $verification` with the results folder printed by `verify.py` as `$verification`. This writes `docs/results/R8Grid.csv` and rejects any change in the candidate sequence digest. For a numerical check use `adaptive-shadow` and audit its label separately. Never score a validation or profiling launch as an FPS comparison. For a sampled profile add `-Stacks` to a separate 220-second direct trial. Run `java tools/MainPaths.java work/evidence/r8-sample 10 210` and `java tools/FrameSamples.java work/evidence/r8-sample 10 210` after collection, substituting the actual label. For an audited two-run comparison use `python tools/live/trace_summary.py $core work/evidence work/r8/traces.csv r8-trace r8-trace-e`, substituting the matching 0.7.0 and 0.8.0 labels. Allocation weights are sample estimates. The nested economy and location totals overlap.
+
+For stress use `-ExtraFleets 96` on a disposable, unsaved copy. For combat omit the slot and use `sweep` or `sweep-shadow`. Count only completed runs on the exact candidate JAR in the duration report. The report excludes paused intervals, unchanging clocks and gaps longer than five seconds. For the save test, start three fresh JVMs in order with the same Adaptive profile. Use `-SaveCopy` in the first two runs (100 and 95 seconds). Each time, pass the new `save_ps_roundtrip_` directory name as the next run's `-Slot`. Run the final 7,500-second readback without `-SaveCopy`. Collect each run and substitute its label in the commands below. Check the original saves and Continue selection afterward.
+
+```powershell
+python tools/live/roundtrip.py $core work/r8/Roundtrip.csv r8-save-e r8-resave r8-soak
+python tools/live/progression.py work/evidence work/r8/Duration.csv r8-save-e r8-resave r8-soak --core $core
+python tools/live/autosaves.py $core work/evidence work/r8/Autosaves.csv r8-soak
+```
+
+The autosave report targets long saves within a single main-thread frame on an RC10 readback without `-SaveCopy`. It compares the logged save times with frame boundaries relative to the start of the campaign and reports the two durations separately. The game logger and JVM start at slightly different times. A restore marker indicates that the harness reported restoring Continue near that save. Verify the Windows preference separately. Once a test harness changes, start a separate duration report for the new series and keep the previous harness with the earlier evidence.
 
 ## Windows 0.7.0 trials
 

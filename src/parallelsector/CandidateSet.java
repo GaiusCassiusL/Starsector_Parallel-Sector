@@ -32,7 +32,8 @@ public final class CandidateSet extends AbstractSet<Object> {
     private static final ThreadLocal<int[]> TABLE=new ThreadLocal<>();
     private int[] slots;
     private Object[] order;
-    private int count;
+    private int count,tag;
+    private Class<?> lastIdentity;
     private boolean standard=!enabled;
     private LinkedHashSet<Object> reference=standard || validate ? new LinkedHashSet<>() : null;
 
@@ -49,7 +50,7 @@ public final class CandidateSet extends AbstractSet<Object> {
     }
     private void release() {
         if (slots!=null) {
-            if (slots.length<=16384) TABLE.set(slots);
+            if (slots.length<=16385) TABLE.set(slots);
             slots=null;
         }
     }
@@ -58,31 +59,39 @@ public final class CandidateSet extends AbstractSet<Object> {
             slots=TABLE.get();
             if (slots!=null) {
                 TABLE.set(null);
-                Arrays.fill(slots,0);
-            } else slots=new int[32];
-        } else slots=new int[slots.length*2];
+            } else slots=new int[33];
+        } else slots=new int[(slots.length-1)*2+1];
+        // The last word holds the generation. The low bits in each bucket hold
+        // the insertion index. Never clear a large prior query for each small one.
+        int size=slots.length-1,mask=size-1;
+        tag=slots[size]+size;
+        if(tag==0) {Arrays.fill(slots,0);tag=size;}
+        slots[size]=tag;
         for (int i=0;i<count;i++) {
             int hash=System.identityHashCode(order[i]);
-            int mask=slots.length-1, p=(hash^(hash>>>16))&mask;
-            while (slots[p]!=0) p=(p+1)&mask;
-            slots[p]=i+1;
+            int p=(hash^(hash>>>16))&mask;
+            while ((slots[p]&~mask)==tag) p=(p+1)&mask;
+            slots[p]=tag|i;
         }
     }
     @Override public boolean add(Object item) {
-        if (!standard && (item==null || !IDENTITY.get(item.getClass()))) fallback();
+        if (!standard && (item==null || item.getClass()!=lastIdentity)) {
+            if(item==null || !IDENTITY.get(item.getClass()))fallback();
+            else lastIdentity=item.getClass();
+        }
         if (standard) return reference.add(item);
         if (validate) reference.add(item);
         int hash=System.identityHashCode(item);
         if (count<8) {
             for (int i=0;i<count;i++) if (order[i]==item) return false;
         } else {
-            if (slots==null || count*2>=slots.length) index();
-            int mask=slots.length-1, p=(hash^(hash>>>16))&mask;
-            while (slots[p]!=0) {
-                if (order[slots[p]-1]==item) return false;
+            if (slots==null || count*2>=slots.length-1) index();
+            int mask=slots.length-2, p=(hash^(hash>>>16))&mask;
+            while ((slots[p]&~mask)==tag) {
+                if (order[slots[p]&mask]==item) return false;
                 p=(p+1)&mask;
             }
-            slots[p]=count+1;
+            slots[p]=tag|count;
         }
         if (order==null) order=new Object[8];
         else if (count==order.length) order=Arrays.copyOf(order,count*2);

@@ -1,0 +1,4 @@
+trial,loaded_preceding_save,observed_clock_advance,gap_since_last_observation,new_campaign_bytes,preference_restores
+r8-save-e,False,842394000,,25390438,2
+r8-resave,True,776455000,8426000,23515229,2
+r8-soak,True,47561185000,9565000,,1

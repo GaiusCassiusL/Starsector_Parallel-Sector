@@ -23,6 +23,7 @@ public final class CombatBatch {
         final int[] left=new int[CAP],bottom=new int[CAP],right=new int[CAP],top=new int[CAP];
         final int[] table=new int[CAP*2];
         int n,ox,oy,mask;
+        volatile int ready;
         float cell;
         boolean sweep;
         static int hash(float x,float y) {
@@ -45,20 +46,28 @@ public final class CombatBatch {
                 right[i]=(int)(ox+(x[i]+width[i]/2f)/cell);
                 bottom[i]=(int)(oy+(y[i]-height[i]/2f)/cell);
                 top[i]=(int)(oy+(y[i]+height[i]/2f)/cell);
+                // Ordered queries can use a published prefix without touching
+                // the hash table while the worker is still constructing it.
+                if(!sweep && (i==15 || (i&63)==63))ready=i+1;
                 int key=hash(x[i],y[i]);
                 // Bound probe length even when many projectiles share a point.
                 for(int k=0;k<12;k++) {
                     int slot=(key+k)&mask;
-                    if(table[slot]==0) {table[slot]=i+1;break;}
+                    int prev=table[slot]-1;
+                    if(prev<0) {table[slot]=i+1;break;}
+                    if(matches(prev,x[i],y[i],width[i],height[i]))break;
                 }
             }
+        }
+        boolean matches(int i,float a,float b,float w,float h) {
+            return x[i]==a && y[i]==b && width[i]==w && height[i]==h;
         }
         int find(float a,float b,float w,float h) {
             int key=hash(a,b);
             for(int k=0;k<12;k++) {
                 int i=table[(key+k)&mask]-1;
                 if(i<0)break;
-                if(x[i]==a && y[i]==b && width[i]==w && height[i]==h)return i;
+                if(matches(i,a,b,w,h))return i;
             }
             return -1;
         }
@@ -67,7 +76,8 @@ public final class CombatBatch {
     private static final class State {
         final Job job=new Job();
         boolean gathering,current;
-        int last=-1;
+        int last=-1,cursor;
+        long ordered,prefix;
         long issued,late,hits,checks,errors,changed,skipped,objects,queries,removals;
     }
     static void configure(String mode,int workers) {
@@ -86,9 +96,10 @@ public final class CombatBatch {
         State s=state;
         s.gathering=s.current=false;
         s.last=-1;
+        s.cursor=0;
         if(!s.job.done) {s.skipped++;return;}
         if(s.job.failure!=null) {enabled=false;return;}
-        s.job.n=0;
+        s.job.n=s.job.ready=0;
         s.gathering=true;
     }
     public static void add(float x,float y,float w,float h,int ox,int oy,float cell) {
@@ -137,14 +148,25 @@ public final class CombatBatch {
         State s=state;
         Job j=s.job;
         if(ox!=j.ox || oy!=j.oy || cell!=j.cell)return -1;
-        if(!j.done) {s.late++;return -1;}
+        boolean done=j.done;
         if(j.failure!=null) {enabled=false;return -1;}
-        // A body removal and the following query usually share bounds. Check all
-        // operands again in case a callback has moved or resized it.
+        int end=done?j.n:j.ready;
+        // A body removal and the following query usually share bounds. The
+        // following removal often follows insertion order, even across cells.
         int i=s.last;
-        if(i<0 || j.x[i]!=x || j.y[i]!=y || j.width[i]!=w || j.height[i]!=h)i=j.find(x,y,w,h);
-        s.last=i;
-        if(i<0) {s.changed++;return -1;}
+        if(i<0 || !j.matches(i,x,y,w,h)) {
+            if(s.cursor<end && j.matches(s.cursor,x,y,w,h)) {
+                i=s.cursor++;
+                s.ordered++;
+            } else {
+                if(!done) {s.late++;return -1;}
+                i=j.find(x,y,w,h);
+                if(i<0) {s.changed++;return -1;}
+                s.cursor=i+1;
+            }
+            s.last=i;
+        }
+        if(!done)s.prefix++;
         s.hits++;
         if(removal)s.removals++; else s.queries++;
         return i;
@@ -165,6 +187,7 @@ public final class CombatBatch {
     }
     private static void report() {
         State s=state;
+        Agent.log("Combat ordered="+s.ordered+" prefix="+s.prefix);
         Agent.log("Combat batches issued="+s.issued+" finished="+worker.finished+" objects="+s.objects+
             " hits="+s.hits+" queries="+s.queries+" removals="+s.removals+" late="+s.late+" changed="+s.changed+
             " skipped="+s.skipped+" checked="+s.checks+" workerNs="+worker.nanos+" mismatches="+s.errors);

@@ -58,7 +58,7 @@ def measure(path):
 
 
 def verify(core,root,label,expected):
-    if not re.fullmatch(r"r7-[a-z0-9-]+",label):raise ValueError(label)
+    if not re.fullmatch(r"r[78]-[a-z0-9-]+",label):raise ValueError(label)
     if fingerprint(core/(label+".jar"))!=expected:
         raise ValueError("Different agent "+label)
     text=(core/(label+"-stderr.txt")).read_text(encoding="utf-8",errors="replace")
@@ -80,7 +80,8 @@ def verify(core,root,label,expected):
         lines=[s for s in text.splitlines() if s.startswith(prefix)]
         if not lines or (folder/(name+".log")).read_text(encoding="utf-8").splitlines()!=lines:
             raise ValueError("Evidence does not match "+label)
-    if "Parallel Sector 0.7.0 | Starsector 0.98.5a-RC10" not in text: raise ValueError("Version "+label)
+    version="0.8.0" if label.startswith("r8-") else "0.7.0"
+    if f"Parallel Sector {version} | Starsector 0.98.5a-RC10" not in text: raise ValueError("Version "+label)
     hashes=[]
     for suffix in ("frames.csv","gc.log"):
         hashes.append(fingerprint(folder/suffix))

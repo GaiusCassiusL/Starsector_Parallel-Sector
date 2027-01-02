@@ -15,12 +15,21 @@ public final class OrbitBatch {
     static final class Job extends NumberWorker.Job {
         int n,split;
         float days;
-        final float[] base=new float[CAP],rate=new float[CAP],radians=new float[CAP];
+        History remote=new History(),local=new History();
+        final float[] rates=new float[CAP],radians=new float[CAP];
         final long[] result=new long[CAP];
         void compute() {
-            for(int i=0;i<n;i++) {
-                float elapsed=i<split ? days*60f : days;
-                float a=(base[i]-rate[i]*elapsed)*0.017453292f;
+            compute(remote,0,split,days*60f);
+            compute(local,split,n-split,days);
+        }
+        private void compute(History in,int start,int count,float elapsed) {
+            for(int k=0;k<count;k++) {
+                int i=start+k;
+                // Retain RC10's three divisions and their rounding order.
+                float circumference=6.2831855f*in.radius[k];
+                float rate=360f/(circumference/(circumference/in.period[k]));
+                rates[i]=rate;
+                float a=(in.base[k]-rate*elapsed)*0.017453292f;
                 radians[i]=a;
                 result[i]=pack((float)Math.cos(a),(float)Math.sin(a));
             }
@@ -28,19 +37,14 @@ public final class OrbitBatch {
     }
     static final class History {
         int count;
-        final float[] base=new float[CAP],rate=new float[CAP];
-        int copyTo(Job j,int offset) {
-            int n=Math.min(count,CAP-offset);
-            System.arraycopy(base,0,j.base,offset,n);
-            System.arraycopy(rate,0,j.rate,offset,n);
-            return offset+n;
-        }
+        final float[] base=new float[CAP],radius=new float[CAP],period=new float[CAP];
     }
     private static final class State {
         final Job job=new Job();
         int pending=-1,offset;
         final History[] distant=new History[60];
-        final History local=new History();
+        History local=new History();
+        long rates,rateChecks;
         History writing;
         long issued,eligible,hits,late,busy,changed,checked,errors,overflow;
         boolean current;
@@ -72,7 +76,6 @@ public final class OrbitBatch {
         int group=Math.floorMod(frame,60);
         History remote=s.distant[group];
         if(remote==null)s.distant[group]=remote=new History();
-        s.writing=remote;
         s.pending=-1;
         s.offset=0;
         s.current=false;
@@ -80,13 +83,22 @@ public final class OrbitBatch {
             if(!j.done) s.busy++;
             else if(j.failure!=null) enabled=false;
             else {
-                j.split=remote.copyTo(j,0);
-                j.n=s.local.copyTo(j,j.split);
+                // The completed job returns two spare buffers. Swap ownership
+                // before publishing. A busy worker keeps its own histories.
+                History spare=j.remote;
+                j.remote=remote;
+                s.distant[group]=remote=spare;
+                spare=j.local;
+                j.local=s.local;
+                s.local=spare;
+                j.split=j.remote.count;
+                j.n=Math.min(CAP,j.split+j.local.count);
                 j.days=days;
                 s.current=worker.offer(j);
                 if(s.current)s.issued++;
             }
         }
+        s.writing=remote;
         remote.count=s.local.count=0;
     }
     public static void local() {
@@ -102,14 +114,40 @@ public final class OrbitBatch {
         int index=s.offset+s.writing.count;
         s.pending=s.writing!=s.local && index>=s.job.split ? -1 : index;
     }
-    public static void record(float angle,float rate) {
+    public static float rate(float radius,float period) {
+        if(!enabled || owner.get()!=Thread.currentThread())return Float.NaN;
+        State s=state;
+        Job j=s.job;
+        if(!s.current || !j.done || j.failure!=null)return Float.NaN;
+        int k=s.writing.count;
+        History h=s.writing==s.local?j.local:j.remote;
+        int i=s.offset+k;
+        if(i>=j.n || k>=h.count || h.radius[k]!=radius ||
+                Float.floatToRawIntBits(h.period[k])!=Float.floatToRawIntBits(period) ||
+                !Float.isFinite(j.rates[i]))return Float.NaN;
+        s.rates++;
+        return j.rates[i];
+    }
+    public static float verifyRate(float actual,float prediction) {
+        if(Float.isFinite(prediction)) {
+            state.rateChecks++;
+            if(Float.floatToRawIntBits(actual)!=Float.floatToRawIntBits(prediction)) {
+                state.errors++;
+                enabled=false;
+                Agent.log("Orbit rate mismatch. Disabled orbit worker.");
+            }
+        }
+        return actual;
+    }
+    public static void record(float angle,float radius,float period) {
         if(!enabled || owner.get()!=Thread.currentThread())return;
         State s=state;
         s.pending=-1;
         History out=s.writing;
         if(out.count==CAP) {s.overflow++;return;}
         out.base[out.count]=angle;
-        out.rate[out.count++]=rate;
+        out.radius[out.count]=radius;
+        out.period[out.count++]=period;
     }
     public static long lookup(float actualRadians) {
         if(!enabled || owner.get()!=Thread.currentThread())return MISS;
@@ -140,6 +178,7 @@ public final class OrbitBatch {
     }
     private static void report() {
         State s=state;
+        Agent.log("Orbit rates hits="+s.rates+" checked="+s.rateChecks);
         Agent.log("Orbit batches issued="+s.issued+" finished="+worker.finished+" eligible="+s.eligible+
             " hits="+s.hits+" late="+s.late+" changed="+s.changed+" busy="+s.busy+" overflow="+s.overflow+
             " checked="+s.checked+" workerNs="+worker.nanos+" mismatches="+s.errors);
