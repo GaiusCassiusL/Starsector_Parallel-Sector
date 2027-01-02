@@ -8,22 +8,24 @@ Parallel Sector is a Java 28 performance agent for Starsector 0.98.5a-RC10 on Wi
 
 ```mermaid
 flowchart LR
-    accTitle: How Parallel Sector uses background workers
+    accTitle: How Parallel Sector uses campaign workers
     accDescr: The game thread copies numeric inputs and keeps running. When it needs a result, it uses the worker's answer only if it is ready and the inputs still match. Otherwise it calculates the answer itself.
     A["Game thread<br/>copies inputs"] --> B["Game thread<br/>keeps running"]
-    A --> C["Workers<br/>calculate"]
+    A --> C["Fleet worker<br/>calculates<br/>distances"]
+    A --> G["Orbit worker<br/>predicts<br/>directions"]
     B --> D{"Result ready<br/>and inputs<br/>still match?"}
     C -.-> D
+    G -.-> D
     D -->|Yes| E["Use result"]
     D -->|No| F["Game thread<br/>calculates"]
     F --> E
     classDef worker fill:#12483f,stroke:#6fe1c1,color:#ffffff
     classDef local fill:#543618,stroke:#efbd82,color:#ffffff
-    class C worker
+    class C,G worker
     class F local
 ```
 
-For example, a worker calculates fleet distances from copied positions. If either fleet moves or the result is late, the game thread calculates the distance immediately.
+In the campaign, the fleet and orbit workers can run independently. If a fleet moves after its position was copied, the game thread recalculates the distance without waiting.
 
 ## Performance
 
