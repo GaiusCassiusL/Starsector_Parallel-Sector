@@ -13,7 +13,7 @@ builds=set()
 prior=None
 used=set()
 for i,label in enumerate(labels):
-    if not re.fullmatch(r"r7-[a-z0-9-]+",label): raise ValueError("Unexpected trial")
+    if not re.fullmatch(r"r[78]-[a-z0-9-]+",label): raise ValueError("Unexpected trial")
     args=(core/(label+".txt")).read_text(encoding="utf-8-sig").splitlines()
     slot,=[s.removeprefix("-Dps.load=") for s in args if s.startswith("-Dps.load=")]
     if slot in used or (prior is not None and slot!=prior):raise ValueError("Broken save chain")

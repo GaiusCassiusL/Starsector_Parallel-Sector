@@ -6,6 +6,8 @@ from pathlib import Path
 import re
 from fps import extract
 
+LEGACY7="7ca995dc64873003d782da40b961d2c561f5b687b2cafaf59b736d1c4727b087"
+
 def digest(file):
     return sha256(file.read_bytes()).hexdigest()
 
@@ -34,7 +36,7 @@ def audit(core,evidence,group,start,stop,reference):
     for stem in ("frames.csv","gc.log"):
         if digest(core/(label+"-"+stem))!=digest(evidence/label/stem):
             raise ValueError("Measurement copy does not match "+label)
-    if messages and (label.startswith("r7-") or profile in ("balanced","balanced-shadow","combat","combat-shadow","timer")):
+    if messages and (label.startswith(("r7-","r8-")) or profile in ("balanced","balanced-shadow","combat","combat-shadow","timer")):
         if (evidence/label/"agent.log").read_text(encoding="utf-8").splitlines()!=messages:
             raise ValueError("Agent log does not match "+label)
     if bool(messages)==control or re.search(r"Skipped|Skip unknown|disabled|mismatches=[1-9]|profile=true|Startup skipped|fallback=[1-9]",status):
@@ -55,6 +57,13 @@ def audit(core,evidence,group,start,stop,reference):
         jar=digest(core/(label+".jar"))
         config=digest(core/(label+".properties"))
         role="previous" if profile=="previous" else "agent"
+        if label.startswith("r8-"):
+            if jar==LEGACY7: role="legacy7"
+            version="0.7.0" if role=="legacy7" else "0.8.0"
+            if f"Parallel Sector {version} | Starsector 0.98.5a-RC10" not in status:
+                raise ValueError("Unexpected agent version "+label)
+            rollbacks=set(re.findall(r"Atomic transformer pipeline rolled back (\S+)","\n".join(lines)))
+            if rollbacks-{"org/dark/shaders/util/TextureData"}:raise ValueError("Patch conflict "+label)
         if jar=="1bf0cd5a775087815fafc36e49490284e653b33ac3a8e6df3fdda65a76478266":
             role="legacy6"
         if reference.get("batchComparison") and profile=="paced":
@@ -85,6 +94,21 @@ def audit(core,evidence,group,start,stop,reference):
                   for key,name in targets.items() if settings.get(key,"off") not in ("off","false")}
         if settings.get("adaptiveScheduling")=="true" and "detected=true] adaptive=true" not in status:
             raise ValueError("Topology detection "+label)
+        if (label.startswith("r8-") and role=="agent" and settings.get("adaptiveScheduling")=="true"
+                and settings.get("marketLists","off")!="off" and settings.get("systemIds","off")!="off"):
+            expected.add("com/fs/starfarer/campaign/econ/reach/ReachEconomy")
+            if campaign:
+                for patch in ("economyGroupIndexReachEconomy","fleetSensorSelection","emptyMemoryAdvanceFastPath",
+                              "hyperspacePointGroups","fleetEncounterGeometry"):
+                    if not any("APPLIED "+patch+" to " in line for line in lines):
+                        raise ValueError("Missing launcher patch "+patch)
+                if not re.search(r"Fleet schedule scheduled=[1-9]\d* claimed=[1-9]\d*",status):
+                    raise ValueError("No advanced fleet scheduling "+label)
+                rates=re.search(r"Orbit rates hits=([1-9]\d*) checked=(\d+)",status)
+                if not rates or settings.get("orbitBatch")=="validate" and rates[1]!=rates[2]:
+                    raise ValueError("Orbit rate coverage "+label)
+                if settings.get("marketLists")=="validate" and not re.search(r"Location index checked=[1-9]\d* mismatches=0",status):
+                    raise ValueError("Location index coverage "+label)
         if settings.get("marketBatch","off")!="off" and campaign:
             if not re.search(r"Market batches=[1-9]\d* .* hostile=[1-9]\d* ",status):
                 raise ValueError("No market work "+label)
@@ -126,13 +150,13 @@ if __name__=="__main__":
     args=parser.parse_args()
     ref={"fleetComparison":any(g.endswith(("=fleet","=fleet-shadow")) for g in args.groups)}
     ref["batchComparison"]=any(g.endswith(("=balanced","=balanced-shadow")) for g in args.groups)
-    if any(g.startswith("r7-") for g in args.groups) or any(g.endswith(("=balanced","=balanced-shadow","=combat","=combat-shadow","=timer")) for g in args.groups):
+    if any(g.startswith(("r7-","r8-")) for g in args.groups) or any(g.endswith(("=balanced","=balanced-shadow","=combat","=combat-shadow","=timer")) for g in args.groups):
         ref["agent"]=digest(Path(__file__).resolve().parents[2]/"dist"/"ParallelSector.jar")
     rows=[audit(args.core,args.evidence,g,args.start,args.stop,ref) for g in args.groups]
     shadow_only=len(rows)==1 and rows[0][1] in ("balanced-shadow","combat-shadow","adaptive-shadow","sweep-shadow")
     if (len({r[0] for r in rows})!=len(rows) or not any(r[2] and r[2]==ref.get("agent") for r in rows) or
-        not (shadow_only or any(r[1]=="original" for r in rows) or ref.get("previous") or ref.get("legacy4") or ref.get("legacy5") or ref.get("legacy6")) or
-        ref.get("agent") in (ref.get("previous"),ref.get("legacy4"),ref.get("legacy5"),ref.get("legacy6"))):
+        not (shadow_only or any(r[1]=="original" for r in rows) or ref.get("previous") or ref.get("legacy4") or ref.get("legacy5") or ref.get("legacy6") or ref.get("legacy7")) or
+        ref.get("agent") in (ref.get("previous"),ref.get("legacy4"),ref.get("legacy5"),ref.get("legacy6"),ref.get("legacy7"))):
         raise ValueError("Expected distinct controls and candidates")
     with args.output.open("w",newline="",encoding="utf-8") as f:
         writer=csv.writer(f)

@@ -106,7 +106,7 @@ public final class Agent {
             }
             dir=Files.createDirectories(Path.of(config.getProperty("output","parallel-sector"),
                 Instant.now().toString().replace(':','-')+"-"+ProcessHandle.current().pid()));
-            log("Parallel Sector 0.7.0 | Starsector 0.98.5a-RC10 | JDK "+Runtime.version()+" | logical="+cpus+" workers="+count+" weather="+mode+" profile="+record);
+            log("Parallel Sector 0.8.0 | Starsector 0.98.5a-RC10 | JDK "+Runtime.version()+" | logical="+cpus+" workers="+count+" weather="+mode+" profile="+record);
             if (record) {
                 try { Metrics.start(mib); profile=true; }
                 catch (Exception | LinkageError e) { log("Profiling unavailable: "+e); }
@@ -135,6 +135,7 @@ public final class Agent {
             SweepBatch.configure(sweeps,count);
             ProximityBatch.configure(proximity,count);
             MarketBatch.configure(marketBatch,count);
+            ReachIndex.configure();
             if(pacing) log("Adaptive frame pacing enabled");
             log("Relation keys="+keys+" entityDispatch="+entityDispatch+" systemIds="+ids);
             log("Weather lookahead="+ahead+" marketLists="+markets);

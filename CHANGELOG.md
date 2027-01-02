@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 · Earlier fleet scans and orbit calculations
+
+* Adaptive learns the order of fleet scans, uses campaign days to anticipate upcoming intervals and publishes the first eight distances early. AI, sensors and callbacks still execute in game order.
+* The orbit worker calculates angular speed and direction from private histories. Swapping buffers removes the previous frame's bulk copies. Live operands and the engine's original rounding order guard each result.
+* The economy rebuild uses a single lookup to create small location buckets and can reuse lowercase text for private keys. Public lists remain independent across rebuilds.
+* Weather prediction targets the common pair of equal-width updates first. Longer sequences can use a wider window and extra lead after a late result.
+* Combat can consume completed prefixes before the full grid index is ready. Generation tags avoid repeatedly clearing the candidate lookup table.
+* The Windows harness checks the archived 0.7.0 control, records additional worker statistics and separates CPU and allocation samples inside economy updates. Campaign tests also check the shared Continue preference after automatic saves.
+
 ## 0.7.0 · Windows scheduling and campaign batches
 
 * Added an optional numerical reduction of commodity reach totals. The engine still performs every hostility test in order.

@@ -36,6 +36,7 @@ final class Hooks implements ClassFileTransformer {
                 || AUTO.equals(name) && (Weather.enabled || Agent.profile) || MISC.equals(name) && Angles.enabled
                 || ENGINE.equals(name) && SystemNames.enabled || GRID.equals(name) && CandidateSet.enabled
                 || MARKET.equals(name) && MarketLists.enabled
+                || ReachIndex.enabled && (ReachIndex.OWNER.equals(name) || ReachIndex.LIST_MAP.equals(name))
                 || HotLoops.buffers && FLEET.equals(name)
                 || HotLoops.enabled && (name.equals(HotLoops.MEMORY) || name.equals(HotLoops.VARIANT))
                 || OrbitBatch.enabled && (name.equals(ORBIT) || name.equals(UTILS) || name.equals(ENGINE))
@@ -75,6 +76,7 @@ final class Hooks implements ClassFileTransformer {
                 case FLEET -> { FleetSearch.knownFleet=true; if(!Agent.profile && !HotLoops.buffers) return null; }
                 case FLEET_ORBIT -> { Agent.fleetOrbitKnown=true; return null; }
                 case FleetViews.BASE -> { FleetViews.knownBase=true; return null; }
+                case ReachIndex.LIST_MAP -> { ReachIndex.known=true; return null; }
                 case MarketBatch.FACTION -> { MarketBatch.known=true; return null; }
                 case FleetViews.SYSTEM -> { FleetViews.knownSystem=true; if(!SystemIds.enabled) return null; }
             }
@@ -101,6 +103,7 @@ final class Hooks implements ClassFileTransformer {
                 case CombatHooks.SCAN -> CombatHooks.scan(cf,model);
                 case CombatHooks.SPACE -> CombatHooks.grid(cf,model);
                 case MARKET -> marketLists(cf,model);
+                case ReachIndex.OWNER -> ReachIndex.hook(cf,model);
                 case FACTIONS -> relationKeys(cf,model);
                 case SYNC -> framePacing(cf,model);
                 case FleetViews.SYSTEM -> systemIds(cf,model);
@@ -132,6 +135,7 @@ final class Hooks implements ClassFileTransformer {
             if (!problems.isEmpty()) throw new IllegalStateException(problems.getFirst());
             if(name.equals(HotLoops.VARIANT))HotLoops.variantKnown=true;
             if(name.equals(FLEET))HotLoops.fleetKnown=true;
+            if(name.equals(FleetViews.SYSTEM))SystemIds.hooked=true;
             if(name.equals(FleetViews.REPO)) FleetViews.repositoryHook=true;
             if(name.equals(ENTITY) && FleetSearch.enabled) FleetSearch.knownEntity=true;
             if(name.equals(UTILS))OrbitBatch.mathKnown=true;
@@ -587,4 +591,3 @@ final class Hooks implements ClassFileTransformer {
         return hooks[0]==0 ? null : changed;
     }
 }
-

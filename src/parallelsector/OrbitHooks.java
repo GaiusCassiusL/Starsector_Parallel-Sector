@@ -21,6 +21,8 @@ final class OrbitHooks {
                         call.owner().asInternalName().equals(Hooks.ROOT+"campaign/CampaignClock") &&
                         call.type().equalsString("(F)F")) {
                     sites[0]++;
+                    if(Topology.adaptive && FleetSearch.enabled)b.dup().fload(1)
+                        .invokestatic(FleetHooks.HELPER,"frame",MethodTypeDesc.of(CD_void,CD_float,CD_float));
                     b.dup().aload(0).getfield(model.thisClass().asSymbol(),"frame",CD_long)
                         .invokestatic(HELPER,"frame",MethodTypeDesc.of(CD_void,CD_float,CD_long));
                 }
@@ -34,11 +36,31 @@ final class OrbitHooks {
     }
 
     static byte[] step(ClassFile cf,ClassModel model) {
-        int[] sites={0,0,0};
+        int[] sites={0,0,0,0};
+        var orbit=model.thisClass().asSymbol();
+        boolean shadow=OrbitBatch.validate;
         var result=cf.transformClass(model,ClassTransform.transformingMethodBodies(
             m->m.methodName().equalsString("advance") && m.methodType().equalsString("(F)V"),
-            (b,e)->{
-                if(e instanceof StoreInstruction i && i.typeKind()==TypeKind.FLOAT && i.slot()==4)sites[0]++;
+            new CodeTransform() {
+            Label ready;
+            int rate;
+            public void accept(CodeBuilder b,CodeElement e) {
+                if(e instanceof ConstantInstruction c && Float.valueOf(6.2831855f).equals(c.constantValue())) {
+                    sites[3]++;
+                    rate=b.allocateLocal(TypeKind.FLOAT);
+                    b.aload(0).getfield(orbit,"radius",CD_float).aload(0).getfield(orbit,"orbitalPeriod",CD_float)
+                        .invokestatic(HELPER,"rate",MethodTypeDesc.of(CD_float,CD_float,CD_float)).fstore(rate);
+                    if(!shadow) {
+                        Label miss=b.newLabel();
+                        ready=b.newLabel();
+                        b.fload(rate).fload(rate).fcmpl().ifne(miss).fload(rate).goto_(ready).labelBinding(miss);
+                    }
+                }
+                if(e instanceof StoreInstruction i && i.typeKind()==TypeKind.FLOAT && i.slot()==4) {
+                    sites[0]++;
+                    if(shadow)b.fload(rate).invokestatic(HELPER,"verifyRate",MethodTypeDesc.of(CD_float,CD_float,CD_float));
+                    else b.labelBinding(ready);
+                }
                 if(e instanceof InvokeInstruction i && i.owner().asInternalName().equals(Hooks.ROOT+"prototype/Utils") &&
                         i.name().equalsString("o00000") && i.type().equalsString(DIRECTION) && sites[0]==1) {
                     sites[1]++;
@@ -47,11 +69,14 @@ final class OrbitHooks {
                 if(e instanceof FieldInstruction f && f.opcode()==Opcode.PUTFIELD && f.name().equalsString("currAngle")
                         && f.type().equalsString("F") && sites[1]==1) {
                     sites[2]++;
-                    b.dup().fload(4).invokestatic(HELPER,"record",MethodTypeDesc.of(CD_void,CD_float,CD_float));
+                    b.dup().aload(0).getfield(orbit,"radius",CD_float)
+                        .aload(0).getfield(orbit,"orbitalPeriod",CD_float)
+                        .invokestatic(HELPER,"record",MethodTypeDesc.of(CD_void,CD_float,CD_float,CD_float));
                 }
                 b.with(e);
+            }
             }));
-        if(!Arrays.equals(sites,new int[]{1,1,1}))throw new IllegalStateException("Unexpected orbit step");
+        if(!Arrays.equals(sites,new int[]{1,1,1,1}))throw new IllegalStateException("Unexpected orbit step");
         return result;
     }
 

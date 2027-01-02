@@ -18,7 +18,7 @@ final class Topology {
         // synchronous weather updates can use two workers on larger machines.
         int weather=logical<4 || usable<3 ? 0 : usable>=12 && speed>=6 ? 2 : 1;
         boolean wide=usable>=8 && speed>=4;
-        return new Plan(logical,usable,speed,classes,weather,wide?16:32,wide?32:96,wide?2:1,detected);
+        return new Plan(logical,usable,speed,classes,weather,wide?16:32,wide?32:96,wide?4:2,detected);
     }
     static Plan decode(MemorySegment data,int logical) {
         var seen=new HashMap<Integer,Integer>();

@@ -19,18 +19,23 @@ for name in profiles:
     paths.update([src,dst])
 for folder,patterns in {
     "src/parallelsector":["*.java"],"test":["*.java","*.ps1","*.py"],"tools":["*.java","*.py"],
-    "tools/live":["*.java","*.py","*.ps1","README.md"],"docs":["*.md"],"docs/results":["*.csv","CampaignFPS.html","AcceleratedFPS.html","NormalFPS.html","ReleaseFPS.html","PacedFPS.html","FastFPS.html","FinalFPS.html","FleetFPS.html","BalancedFPS.html","CombatFPS.html","AdaptiveFPS.html"]
+    "tools/live":["*.java","*.py","*.ps1","README.md"],"docs":["*.md"],"docs/results":["*.csv","CampaignFPS.html","AcceleratedFPS.html","NormalFPS.html","ReleaseFPS.html","PacedFPS.html","FastFPS.html","FinalFPS.html","FleetFPS.html","BalancedFPS.html","CombatFPS.html","AdaptiveFPS.html","Release8FPS.html"]
 }.items():
     for pattern in patterns:
         paths.update((root/folder).glob(pattern))
 with ZipFile(jar) as agent:
+    if b"Implementation-Version: 0.8.0\r\n" not in agent.read("META-INF/MANIFEST.MF"):
+        raise ValueError("Build version mismatch")
     for entry in agent.namelist():
         if entry not in {"META-INF/MANIFEST.MF","rc10.tsv"} and not (
             entry.startswith("parallelsector/") and entry.endswith(".class")):
             raise ValueError("Unexpected JAR entry: "+entry)
     if agent.testzip() is not None:
         raise ValueError("Corrupted agent")
-target=dist/"ParallelSector-0.7.0.zip"
+target=dist/"ParallelSector-0.8.0.zip"
+player=dist/"ParallelSector-0.8.0-player.zip"
+release_url="https://github.com/GaiusCassiusL/Starsector_Parallel-Sector/releases/download/v0.8.0/"
+downloads={release_url+archive.name for archive in (target,player)}
 with ZipFile(target,"w",compression=ZIP_DEFLATED) as archive:
     for src in sorted(paths):
         rel=src.relative_to(root).as_posix()
@@ -49,7 +54,7 @@ with ZipFile(target) as archive:
         if entry.endswith(".md"):
             source=root/entry.removeprefix("ParallelSector/")
             for dest in re.findall(r"\]\(([^)]+)\)",archive.read(entry).decode("utf-8")):
-                if dest=="https://github.com/GaiusCassiusL/Starsector_Parallel-Sector/releases/download/v0.7.0/ParallelSector-0.7.0-player.zip":
+                if dest in downloads:
                     continue
                 name,_,anchor=dest.partition("#")
                 link=(source.parent/name).resolve() if name else source
@@ -61,7 +66,6 @@ with ZipFile(target) as archive:
                         raise ValueError("Missing heading: "+dest)
 # The installable archive has exactly the two files named by the Java option.
 # The separate full source archive preserves all tests, profiles and evidence.
-player=dist/"ParallelSector-0.7.0-player.zip"
 install=[jar,dist/"adaptive.properties"]
 with ZipFile(player,"w",compression=ZIP_DEFLATED) as archive:
     for path in install:
@@ -74,6 +78,6 @@ with ZipFile(player) as archive:
             or any(archive.read(p.name)!=p.read_bytes() for p in install)):
         raise ValueError("Player files failed verification")
 sums="".join(hashlib.sha256(p.read_bytes()).hexdigest()+"  "+p.name+"\n" for p in (jar,player,target))
-(dist/"SHA256SUMS.txt").write_text(sums,encoding="ascii")
+(dist/"SHA256SUMS.txt").write_text(sums,encoding="ascii",newline="\n")
 print(len(paths),"files")
 print(sums,end="")

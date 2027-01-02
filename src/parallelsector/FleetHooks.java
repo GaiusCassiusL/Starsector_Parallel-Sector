@@ -32,7 +32,9 @@ final class FleetHooks {
                             && call.type().equalsString("(Ljava/lang/Class;)Ljava/util/List;")) {
                         sites[0]++;
                         b.with(e).dup().aload(0).getfield(model.thisClass().asSymbol(),"fleet",ClassDesc.ofInternalName(FLEET))
-                            .invokestatic(HELPER,"actual",MethodTypeDesc.of(CD_void,CD_List,CD_Object));
+                            .aload(0).getfield(model.thisClass().asSymbol(),"tracker",
+                                ClassDesc.ofInternalName(Hooks.ROOT+"util/IntervalTracker"))
+                            .invokestatic(HELPER,"actual",MethodTypeDesc.of(CD_void,CD_List,CD_Object,CD_Object));
                         return;
                     }
                     if(owner.equals(FLEET) && call.name().equalsString("getVisibilityLevelTo")

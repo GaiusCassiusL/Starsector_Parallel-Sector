@@ -6,7 +6,7 @@ import re
 
 
 def records(root,label):
-    if not re.fullmatch(r"r7-[a-z0-9_-]+",label): raise ValueError(label)
+    if not re.fullmatch(r"r[78]-[a-z0-9_-]+",label): raise ValueError(label)
     folder=root/label
     log=(folder/"agent.log").read_text(encoding="utf-8")
     trial=(folder/"trial.log").read_text(encoding="utf-8")
@@ -27,6 +27,17 @@ def records(root,label):
         d={key:int(value) for key,value in re.findall(r"(\w+)=(\d+)",line)}
         found[worker]=d
     if not found: raise ValueError("No worker statistics "+label)
+    def counts(marker):
+        lines=[s for s in log.splitlines() if s.startswith("[Parallel Sector] "+marker+"=")]
+        if not lines:return {}
+        line,=lines
+        return {key:int(value) for key,value in re.findall(r"(\w+)=(\d+)",line)}
+    rates=counts("Orbit rates hits")
+    schedule=counts("Fleet schedule scheduled")
+    grid=counts("Combat ordered")
+    weather=counts("Weather calls")
+    if rates and rates["checked"] not in (0,rates["hits"]):raise ValueError("Orbit rate checks")
+    if schedule and schedule["claimed"]>schedule["scheduled"]:raise ValueError("Fleet forecast accounting")
     for worker,d in found.items():
         sent=d.get("issued",d.get("submitted",d.get("batches","")))
         completed=d.get("completed",d.get("finished",""))
@@ -47,7 +58,15 @@ def records(root,label):
         hit_rate=round(100*hits/total,2) if total and worker!="Weather" else ""
         yield [label,worker,sent,completed,hits,late,changed,checked,d.get("mismatches",""),
                timely,hit_rate,round(d["workerNs"]/1e6,3) if "workerNs" in d else "",
-               d.get("hostile",""),d.get("rays",""),d.get("skipped","")]
+               d.get("hostile",""),d.get("rays",""),d.get("skipped",""),
+               schedule.get("scheduled","") if worker=="Fleet" else "",
+               schedule.get("claimed","") if worker=="Fleet" else "",
+               rates.get("hits","") if worker=="Orbit" else "",
+               rates.get("checked","") if worker=="Orbit" else "",
+               grid.get("ordered","") if worker=="Combat" else "",
+               grid.get("prefix","") if worker=="Combat" else "",
+               weather.get("calls","") if worker=="Weather" else "",
+               round(100*d["cells"]/weather["cells"],2) if worker=="Weather" and weather.get("cells") else ""]
 
 
 if __name__=="__main__":
@@ -60,6 +79,6 @@ if __name__=="__main__":
     rows=[r for label in args.labels for r in records(args.evidence,label)]
     with args.output.open("w",encoding="utf-8",newline="") as file:
         out=csv.writer(file)
-        out.writerow("trial worker submitted completed hits late changed checked mismatches timely_percent hit_percent worker_ms hostile_pairs ray_count skipped".split())
+        out.writerow("trial worker submitted completed hits late changed checked mismatches timely_percent hit_percent worker_ms hostile_pairs ray_count skipped scheduled claimed rates rate_checks ordered prefix weather_calls weather_cell_percent".split())
         out.writerows(rows)
     print("Checked",len(rows),"worker reports")

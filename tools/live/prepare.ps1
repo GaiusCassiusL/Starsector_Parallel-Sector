@@ -10,6 +10,7 @@ param(
     [switch]$ArchivedPaced,
     [switch]$Archived05,
     [switch]$Archived06,
+    [switch]$Archived07,
     [switch]$SaveCopy,
     [switch]$Stacks,
     [switch]$CpuProbe,
@@ -96,6 +97,15 @@ if ($Archived06) {
     $agentJar=Join-Path $project 'work\r7\previous.jar'
     if ((Get-FileHash -LiteralPath $agentJar -Algorithm SHA256).Hash -ne '1BF0CD5A775087815FAFC36E49490284E653B33AC3A8E6DF3FDDA65A76478266') {
         throw 'Expected archived Parallel Sector 0.6.0 jar'
+    }
+}
+if ($Archived07) {
+    if ($Archived06 -or $Archived05 -or $ArchivedPaced -or $Profile -cnotin 'adaptive','adaptive-shadow','sweep','sweep-shadow') {
+        throw 'Choose a supported 0.7.0 reference profile'
+    }
+    $agentJar=Join-Path $project 'work\r8\previous.jar'
+    if ((Get-FileHash -LiteralPath $agentJar -Algorithm SHA256).Hash -ne '7CA995DC64873003D782DA40B961D2C561F5B687B2CAFAF59B736D1C4727B087') {
+        throw 'Expected archived Parallel Sector 0.7.0 jar'
     }
 }
 if ($CpuProbe -and ($Stacks -or $Jfr -or $Crossover -or !(Test-Path -LiteralPath "$core\CpuProbe.jar"))) {

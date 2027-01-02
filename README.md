@@ -1,8 +1,10 @@
-# Parallel Sector 0.7.0
+# Parallel Sector 0.8.0
 
 Parallel Sector is a Java 28 performance agent for Starsector 0.98.5a-RC10 on Windows 11. It moves selected calculations to background workers while the game thread handles simulation updates, mod callbacks and rendering.
 
-**[Download Parallel Sector 0.7.0 for Windows](https://github.com/GaiusCassiusL/Starsector_Parallel-Sector/releases/download/v0.7.0/ParallelSector-0.7.0-player.zip)** · The player ZIP contains only `ParallelSector.jar` and `adaptive.properties`. The full archive adds source, tests, measurements and optional profiles.
+**[Download Parallel Sector 0.8.0 for players](https://github.com/GaiusCassiusL/Starsector_Parallel-Sector/releases/download/v0.8.0/ParallelSector-0.8.0-player.zip)** · [Installation instructions](#install-on-this-windows-setup)
+
+The player ZIP contains `ParallelSector.jar` and `adaptive.properties`. The [full ZIP](https://github.com/GaiusCassiusL/Starsector_Parallel-Sector/releases/download/v0.8.0/ParallelSector-0.8.0.zip) includes the same two files under `dist`, plus alternate profiles, source, tests and benchmark results.
 
 ## How it works
 
@@ -12,7 +14,7 @@ flowchart LR
     accDescr: The game thread copies numeric inputs and keeps running. When it needs a result, it uses the worker's answer only if it is ready and the inputs still match. Otherwise it calculates the answer itself.
     A["Game thread<br/>copies inputs"] --> B["Game thread<br/>keeps running"]
     A --> C["Fleet worker<br/>calculates<br/>distances"]
-    A --> G["Orbit worker<br/>predicts<br/>directions"]
+    A --> G["Orbit worker<br/>predicts speed<br/>and direction"]
     B --> D{"Result ready<br/>and inputs<br/>still match?"}
     C -.-> D
     G -.-> D
@@ -29,9 +31,25 @@ In the campaign, the fleet and orbit workers can run independently. If a fleet m
 
 ## Performance
 
-**Normal campaign, 330-mod Windows setup** — after the latest pack update, Adaptive averaged **149.4 FPS**, up from **134.6 FPS** without Parallel Sector (+11.0%). Both pairs improved average FPS over 160-second windows. The mean 1% low rose from 21.0 to 21.9 FPS, with a decrease in the second pair. Main-thread CPU time fell from 7.27 to 6.46 ms per frame. Long economy stalls remain. A separate thread probe on the earlier configuration measured 97.7% of one CPU on the main thread and 1.34% on the agent workers combined.
+**Normal-speed campaign on the 330-mod Windows test setup** averaged **187.4 FPS** with 0.8.0 Adaptive, **176.8 FPS** without Parallel Sector and **168.4 FPS** with 0.7.0 Adaptive. The 0.8.0 mean 1% low was **33.4 FPS**, and main-thread CPU time averaged **5.22 ms per frame**. These results come from three, two and five launches respectively. One 0.7.0 run fell to 122.1 FPS. Excluding that run puts 0.7.0 at 180.0 FPS.
 
-[0.7.0 results](docs/RELEASE7.md) · [Interactive comparison](docs/results/AdaptiveFPS.html) · [CPU measurements](docs/THREADS.md) · [Scheduling and safety](docs/SCHEDULING.md) · [Install](#install-on-this-windows-setup)
+The 0.8.0 averages for dense fleets and combat were slightly lower than 0.7.0. Combat's 1% low improved. The game still has long economy stalls and can saturate its main thread. These measurements are specific to one machine and save.
+
+[0.8.0 results](docs/RELEASE8.md) · [Interactive comparison](docs/results/Release8FPS.html) · [0.7.0 results](docs/RELEASE7.md) · [Scheduling and safety](docs/SCHEDULING.md) · [Install](#install-on-this-windows-setup)
+
+## Four- and eight-core CPUs
+
+Leave `workers=auto` in the Adaptive profile. The same download works on both. With Windows CPU detection, the agent counts physical cores, so a four-core CPU with eight hardware threads uses the first row.
+
+| Physical cores | Weather workers | Minimum fleets per batch | Minimum combat bodies per batch |
+| --- | ---: | ---: | ---: |
+| 4 | 1 | 32 | 96 |
+| 8, with at least four in the fastest class | 1 | 16 | 32 |
+| 8, with fewer than four in the fastest class | 1 | 32 | 96 |
+
+Larger thresholds on smaller CPUs keep short jobs on the game thread. The fleet, orbit, market, combat and projectile workers sleep between jobs. Windows schedules these threads across available cores. These choices have automated tests. The live FPS measurements above are from a 24-core CPU.
+
+Check the `Scheduling Plan` line in the launch log to see what the agent detected. If Windows CPU information is unavailable, the agent estimates one physical core per two logical CPUs, rounding up. It disables workers below three usable cores or four logical CPUs.
 
 ## Install on this Windows setup
 
@@ -131,13 +149,18 @@ The file after `=` replaces the default file. It is UTF-8 Java properties. A mis
 | output | Relative to working directory or absolute. Default parallel-sector. |
 | recordingMiB | 16–4096. Default 256 per session. Older chunks can roll out. Separate sessions accumulate on disk. |
 | weather | off, validate, serial or parallel. Default off. |
-| workers | auto, 0 or 1–64. Auto selects one weather worker on machines with at least four logical CPUs. A positive value permits one additional daemon per enabled fleet, orbit or combat module. Zero disables all workers. |
+| workers | auto, 0 or 1–64. Sets the weather worker count. A positive count also permits dedicated workers for enabled modules. Zero disables all workers. Without adaptive scheduling, auto selects one weather worker at four or more logical CPUs. |
+| adaptiveScheduling | true or false. With auto, select thresholds by CPU topology. At 12 or more usable cores with at least six in the fastest class, allow two weather workers. Enabled in Adaptive and Sweep. |
 | orbitBatch, combatBatch | off (default), validate or parallel. Compute orbit directions or combat grid bounds on separate numerical workers. |
 | campaignLoops | true or false. Default false. Reduce repeated Memory.getString lookups and size the HullVariantSpec.getAllMods result list. |
 | fastDemand | true or false. Default false. Read the initialized demand map directly in the pinned demandSources adapter. |
 | preciseTimer | true or false. Default false. Use a high-resolution Windows wait for the framePacing hook. Requires native access. Falls back to the adaptive wait when unavailable. |
 | fleetSearch | off (default), validate or parallel. Only the tactical campaign scan is eligible. |
-| fleetMin | 2–1024. Default 16. Fleet lists outside the configured minimum and fixed maximum run in the engine. |
+| fleetMin | 2–1024. Default 16, or 16–32 with automatic scheduling. An explicit value overrides the automatic minimum. Lists outside the supported range stay on the game thread. |
+| proximityBatch | off, validate or parallel. Uses the tactical worker's distances. When enabled its mode must match fleetSearch. |
+| marketBatch | off, validate or parallel. Process a completed portion of the commodity reach calculation on a worker. |
+| projectileSweeps | true or false. Requires combatBatch in validate or parallel mode. Predict projectile grid bounds. |
+| fleetBuffers | true or false. Requires campaignLoops. Reuse private fleet buffers. |
 | parallelMinCells | Positive integer. Default 1048576. Used for synchronous parallel batches only. |
 | weatherLookahead | true or false. Omitted in custom files means false. Enabled in the shipped default. Requires parallel or validate weather and at least one worker for work to run. |
 | relationKeys | off, validate or cache. Default off. Reuse immutable lookup keys for faction relationships. |
@@ -161,7 +184,7 @@ The optional high-resolution wait uses the JDK foreign function API. The tested 
 
 ## Test the tactical worker in isolation
 
-Copy the 0.7.0 JAR and the two fleet profiles from dist. Select one agent argument at a time. Start with `-javaagent:ParallelSector.jar=fleet-shadow.properties` on a copy of your campaign. Look for `Verified com/fs/starfarer/campaign/ai/TacticalModule` and `Verified com/fs/starfarer/campaign/BaseCampaignEntity`. On normal exit the final Fleet search line should have positive checked and accepted counts and zero mismatches. With `-javaagent:ParallelSector.jar=fleet.properties`, hits count distances consumed directly and checked is zero by design. Returning to paced.properties disables the new module.
+Copy the 0.8.0 JAR and the two fleet profiles from dist. Select one agent argument at a time. Start with `-javaagent:ParallelSector.jar=fleet-shadow.properties` on a copy of your campaign. Look for `Verified com/fs/starfarer/campaign/ai/TacticalModule` and `Verified com/fs/starfarer/campaign/BaseCampaignEntity`. On normal exit the final Fleet search line should have positive checked and accepted counts and zero mismatches. With `-javaagent:ParallelSector.jar=fleet.properties`, hits count distances consumed directly and checked is zero by design. Returning to paced.properties disables the new module.
 
 The worker uses primitive position snapshots. It can supply center distances and a prediction for the first visibility gate. The game still calls its live sensor rules, selects targets and applies effects in order. See [worker details and results](docs/FLEET.md).
 

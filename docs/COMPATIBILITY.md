@@ -1,5 +1,15 @@
 # Compatibility and validation
 
+## Checks for 0.8.0 on Windows 11
+
+The [91 integration and replay checks](results/Verification8.csv) use RC10, the bundled JDK 28 build 29, the Windows launcher agents and five grids extracted from copied campaigns. The launcher fixture, seven offline evidence tests and offline Continue checks are separate. See the [stability and save results](RELEASE8.md#validation-and-stability) for the long campaign and autosave coverage. See [the trial procedure](../tools/live/README.md#windows-080-trials) for the exact control and timing rules.
+
+The tested order keeps AFAP 0.5.1 ahead of Parallel Sector and StarsectorPrepatcher 0.25.1 after it. The AFAP installation directory still uses an older version string. Its metadata reports 0.5.1. The existing PatchLib warning for ExpertAuxiliaries also appears in earlier controls. The test harness checks that the economy grouping, fleet selection, memory and encounter patches continue to apply. A proposed shortcut for empty memory was dropped when the fixture caught a conflict.
+
+With automatic scheduling, four detected physical cores select one weather worker, a minimum of 32 fleets and 96 combat bodies. Eight physical cores with at least four in the highest performance class select one weather worker, 16 fleets and 32 bodies. Other dedicated workers sleep when idle. These are scheduling tests, including cases with and without simultaneous multithreading. Only the 24-core machine supplied live FPS measurements.
+
+The new tests check orbit rates and changed inputs, early and delayed fleet work, localized system names, market-list ownership, reentrant candidate queries, generation wrap, interrupted predictions and late or stale weather strips. A control and validation run keep the original engine results for comparison. The live tests cover the observed mod configuration and sampled campaigns.
+
 ## Checks for 0.7.0 on Windows 11
 
 Java 28-beta+29 built the same agent twice on the Windows 11 test machine. The direct game trials used the same JAR with Starsector 0.98.5a-RC10. The [measurements](RELEASE7.md) distinguish the original and updated installations. The [launcher manifest](results/PackVersions.csv) lists the three version changes. Linux and Steam Deck were outside the 0.7.0 test scope.

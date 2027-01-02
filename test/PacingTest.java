@@ -4,7 +4,16 @@ public class PacingTest {
     private static void require(boolean ok) {if(!ok)throw new AssertionError();}
     static void topology() {
         require(Topology.choose(2,2,2,1,false).weather()==0);
-        require(Topology.choose(4,4,4,1,false).weather()==1);
+        for(int siblings=1;siblings<=2;siblings++){
+            var four=Topology.choose(4*siblings,4,4,1,true);
+            require(four.weather()==1 && four.fleetThreshold()==32 && four.minProjectiles()==96);
+            var eight=Topology.choose(8*siblings,8,8,1,true);
+            require(eight.weather()==1 && eight.fleetThreshold()==16 && eight.minProjectiles()==32);
+        }
+        var hybrid=Topology.choose(12,8,4,2,true);
+        require(hybrid.weather()==1 && hybrid.fleetThreshold()==16 && hybrid.minProjectiles()==32);
+        var limited=Topology.choose(8,8,2,2,true);
+        require(limited.weather()==1 && limited.fleetThreshold()==32 && limited.minProjectiles()==96);
         require(Topology.choose(24,24,8,2,true).weather()==2);
         require(Topology.choose(6,24,8,2,true).cores()==6);
         // Two SMT threads per core, multiple groups and one core allocated elsewhere.

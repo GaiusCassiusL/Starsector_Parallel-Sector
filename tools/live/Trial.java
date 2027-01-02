@@ -39,6 +39,7 @@ public class Trial {
         row[4]=Math.max(row[4],elapsed);
     }
     static java.lang.reflect.Field fastForward;
+    static ContinueSlot campaignContinue;
     static void log(String s){System.err.println("TRIAL "+ManagementFactory.getRuntimeMXBean().getUptime()+" "+s);}
     public static void frame(Object state) {
         if (failed) return;
@@ -48,12 +49,12 @@ public class Trial {
                 if (!begun && ++frames==120) {
                     begun=true;
                     frames=0;
-                    if (vanilla) {
-                        try (var scope=new ContinueSlot()) { newSector(state); }
-                    } else if (System.getProperty("ps.load")!=null) {
-                        try (var scope=new ContinueSlot()) { load(state); }
-                    }
-                    else battle(state);
+                    if (vanilla || System.getProperty("ps.load")!=null) {
+                        campaignContinue=new ContinueSlot(Preferences.userRoot().node("/com/fs/starfarer"),saves());
+                        if (vanilla) newSector(state);
+                        else load(state);
+                        campaignContinue.restore();
+                    } else battle(state);
                 }
             } else if (begun && (name.equals("CombatState") || name.equals("CampaignState"))) {
                 long now=System.nanoTime();
@@ -94,6 +95,8 @@ public class Trial {
                     }
                     if (now-previous>3_000_000_000L) {
                         previous=now;
+                        // Autosaves can change Continue outside explicit load/save calls.
+                        if (campaignContinue!=null) campaignContinue.restore();
                         var fleet=sector.getPlayerFleet();
                         log("frame="+frames+" paused="+sector.isPaused()+" time="+sector.getClock().getTimestamp()
                             +" hyper="+fleet.isInHyperspace()+" fleets="+sector.getCurrentLocation().getFleets().size()
@@ -108,13 +111,19 @@ public class Trial {
                     }
                     log("end "+name+" frames="+frames);
                     if (name.equals("CampaignState") && Boolean.getBoolean("ps.save")) {
-                        try (var scope=new ContinueSlot()) { save(state); }
+                        save(state);
                     }
+                    if (campaignContinue!=null) campaignContinue.restore();
                     if (direct!=null) writeTimes();
                     System.exit(0);
                 }
             }
-        } catch(Throwable e) {failed=true;log("failed");e.printStackTrace();System.exit(2);}
+        } catch(Throwable e) {
+            failed=true;
+            try { if (campaignContinue!=null) campaignContinue.restore(); }
+            catch(Exception cleanup) { e.addSuppressed(cleanup); }
+            log("failed");e.printStackTrace();System.exit(2);
+        }
     }
     // Stress fixture only. Use the copied sector and never persist this scenario.
     static void addFleets(int n) throws Exception {
@@ -210,14 +219,26 @@ public class Trial {
         return saves;
     }
     // The engine persists Continue even when using a non-default save folder.
-    static final class ContinueSlot implements AutoCloseable {
-        final Preferences prefs=Preferences.userRoot().node("/com/fs/starfarer");
-        final String previous=prefs.get("continue",null);
-        public void close() throws Exception {
+    static final class ContinueSlot {
+        final Preferences prefs;
+        final Path directory;
+        String previous;
+        ContinueSlot(Preferences prefs,Path directory) {
+            this.prefs=prefs;
+            this.directory=directory;
+            previous=prefs.get("continue",null);
+        }
+        void restore() throws Exception {
             var value=prefs.get("continue",null);
-            if (value==null || Objects.equals(value,previous)) return;
-            Path current=Path.of(value).toRealPath();
-            if (!saves().equals(current.getParent())) return;
+            if (Objects.equals(value,previous)) return;
+            if (value==null) { previous=null; return; }
+            Path current=Path.of(value);
+            if (!Files.isDirectory(current) || !directory.equals(current.toRealPath().getParent())) {
+                // Respect a new selection made outside this lab.
+                previous=value;
+                return;
+            }
+            if (!value.equals(prefs.get("continue",null))) return;
             if (previous==null) prefs.remove("continue");
             else prefs.put("continue",previous);
             prefs.flush();

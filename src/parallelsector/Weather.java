@@ -115,6 +115,7 @@ public final class Weather {
             w.last=++clock;
             w.owner=new java.lang.ref.WeakReference<>(cells);
             w.job.ready=false;
+            w.job.delay=w.job.sequential=w.job.expected=w.job.lastWidth=0;
             w.job.attempts=w.job.accepted=w.job.cooldown=w.job.penalty=0;
             return w.job;
         }
@@ -128,6 +129,7 @@ public final class Weather {
         volatile boolean running;
         boolean ready;
         int attempts,accepted,cooldown,penalty;
+        int delay,sequential,expected,lastWidth;
         @Override public void run() {
             long started=System.nanoTime();
             try {
@@ -144,7 +146,19 @@ public final class Weather {
         }
         boolean take(Scratch s) {
             if(cooldown>0) {cooldown--;return false;}
-            if(running) {late.increment();return false;}
+            // Learn only from consecutive, equal-width requests. The caller owns
+            // these fields. Never read a worker's result until publication.
+            if(Topology.adaptive) {
+                if(s.from==expected && lastWidth==s.width)sequential=Math.min(8,sequential+1);
+                else {sequential=delay=0;}
+                expected=s.from+s.width;
+                lastWidth=s.width;
+            }
+            if(running) {
+                if(sequential>=2 && s.from>=tile.from)delay=Math.min(2,delay+1);
+                late.increment();
+                return false;
+            }
             int dx=s.from-tile.from;
             if(!ready || s.height!=tile.height || dx<0 || dx+s.width>tile.width) return false;
             int stride=s.height+2,offset=dx*stride,count=(s.width+2)*stride;
@@ -166,7 +180,11 @@ public final class Weather {
         }
         void submit(int[][] cells,int[][] next,int start,int width,int height) {
             if (running || cooldown>0 || start>=cells.length || start<0 || !lookAhead) return;
-            if(ready && tile.height==height && start>=tile.from &&
+            // Most short visits consist of two consecutive calls. Only
+            // speculate past that pair after observing a third request.
+            if(Topology.adaptive && sequential==1)return;
+            if(ready && tile.height==height && (start>=tile.from ||
+                    sequential>=2 && tile.from-start<=2*width) &&
                     start+Math.min(width,cells.length-start)<=tile.from+tile.width) return;
             ready=false;
             // Keep scheduling overhead bounded when columns jump between grids
@@ -181,9 +199,18 @@ public final class Weather {
                 }
                 penalty=0;
             }
-            int horizon=Topology.adaptive ? Math.max(4,Topology.plan.maxStrip()*width) : Math.max(16,6*width);
+            // Give late workers one or two calls of lead. Keep the final
+            // partial strip local and never predict across a generation wrap.
+            if(Topology.adaptive && sequential>=2 && delay!=0) {
+                int extra=delay*width;
+                if(cells.length-start>=extra+width)start+=extra;
+                delay--;
+            }
+            int horizon=Topology.adaptive ? (sequential==0?width:Math.max(4,Topology.plan.maxStrip()*width))
+                    : Math.max(16,6*width);
             int n=Math.min(cells.length-start,Math.min(65536/height,horizon));
-            if(n<width || busy.get() || preparing.get() || !tile.capture(cells,next,start,start+n)) return;
+            if(n<width && (!Topology.adaptive || n!=cells.length-start))return;
+            if(busy.get() || preparing.get() || !tile.capture(cells,next,start,start+n)) return;
             int size=height*n;
             if(before.length<size) before=new int[size];
             System.arraycopy(tile.output,0,before,0,size);
@@ -275,8 +302,11 @@ public final class Weather {
             boolean small=lookAhead && s.width<=48 && s.height<=4096 && s.width*s.height<minCells;
             if(small && s.windows==null) s.windows=new Windows();
             Ahead ahead=small ? s.windows.select(cells) : null;
-            if(ahead==null || !ahead.take(s)) run(s);
+            boolean hit=ahead!=null && ahead.take(s);
+            // Snapshot the future while the current input is still private.
+            // Overlap the next strip with the caller's local computation.
             if(ahead!=null) ahead.submit(cells,next,limit,s.width,s.height);
+            if(!hit)run(s);
             computed.increment();
             cellsProcessed.add((long)s.height*s.width);
             if (validate) {
