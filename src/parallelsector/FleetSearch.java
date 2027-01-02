@@ -1,6 +1,7 @@
 package parallelsector;
 
 import java.lang.invoke.*;
+import java.lang.ref.WeakReference;
 import java.util.*;
 import java.util.concurrent.atomic.*;
 import java.util.concurrent.locks.LockSupport;
@@ -26,7 +27,10 @@ public final class FleetSearch {
         final float[] distance=new float[CAP],edge=new float[CAP];
         final int[] sign=new int[CAP];
         float ox,oy;
-        int size;
+        int size,mask;
+        volatile int ready;
+        final int[] slots=new int[CAP*2];
+        boolean indexed;
         volatile boolean done=true;
         void calculate() {
             for(int i=0;i<size;i++) {
@@ -36,6 +40,9 @@ public final class FleetSearch {
                 float gap=d-radius[i];
                 edge[i]=gap<0 ? 0 : gap;
                 sign[i]=edge[i]>range[i] ? 1 : edge[i]==range[i] ? 0 : -1;
+                // Publish the ordered scan before building the optional spatial
+                // index. A later failure cannot change a completed prefix.
+                if((i&31)==31)ready=i+1;
             }
         }
     }
@@ -46,10 +53,59 @@ public final class FleetSearch {
         final float[] radius=new float[CAP],range=new float[CAP];
         Access access;
         boolean active,armed;
+        final Hint[] hints=new Hint[2048];
+        Hint predicted;
+        long early,reused;
         int cursor,index=-1;
         long submitted,pairs,busy,small,unsupported,late,miss,hits,checked,accepted,excluded,mismatches;
         State() { Arrays.fill(range,Float.NaN); }
     }
+    private record Hint(WeakReference<Object> observer,WeakReference<List<?>> list) {}
+    private static int bucket(Object observer) {return System.identityHashCode(observer)&2047;}
+
+    // The interval gate opens before ability, terrain, avoidance and memory callbacks.
+    // A past ArrayList is a hint only. Require the exact list again at the real lookup.
+    public static void early(Object observer) {
+        if(!enabled || owner.get()!=Thread.currentThread())return;
+        State s=state;
+        s.predicted=null;
+        Hint hint=s.hints[bucket(observer)];
+        if(hint==null || !hint.observer.refersTo(observer))return;
+        List<?> list=hint.list.get();
+        if(list==null || list.size()<minimum)return;
+        begin(list,observer);
+        if(s.active) {s.predicted=hint;s.early++;}
+    }
+
+    public static void actual(List<?> list,Object observer) {
+        if(!enabled)return;
+        if(owner.get()==Thread.currentThread()) {
+            State s=state;
+            Hint predicted=s.predicted;
+            s.predicted=null;
+            if(predicted!=null && predicted.observer.refersTo(observer) && predicted.list.refersTo(list) && s.active) {
+                s.reused++;
+                return;
+            }
+        }
+        // At the actual lookup the first visibility test is only a few instructions
+        // away. In adaptive mode learn the list here and submit at the next interval.
+        if(!Topology.adaptive) begin(list,observer);
+        else {
+            Thread t=Thread.currentThread();
+            if(owner.get()!=t && !owner.compareAndSet(null,t))return;
+            state.active=state.armed=false;
+            state.index=-1;
+            if(list==null || list.getClass()!=ArrayList.class || list.size()<minimum || list.size()>CAP)return;
+        }
+        if(owner.get()==Thread.currentThread() && (state.active || Topology.adaptive)) {
+            int i=bucket(observer);
+            Hint old=state.hints[i];
+            if(old==null || !old.observer.refersTo(observer) || !old.list.refersTo(list))
+                state.hints[i]=new Hint(new WeakReference<>(observer),new WeakReference<>(list));
+        }
+    }
+
     private record Access(Class<?> fleet, Class<?> vector, VarHandle loc, VarHandle x, VarHandle y) {
         static Access resolve() throws ReflectiveOperationException {
             ClassLoader loader=FleetSearch.class.getClassLoader();
@@ -97,6 +153,8 @@ public final class FleetSearch {
             try {
                 long start=System.nanoTime();
                 j.calculate();
+                j.ready=j.size;
+                if(ProximityBatch.enabled)ProximityBatch.index(j);
                 workerNs+=System.nanoTime()-start;
                 completed++;
             } catch(Throwable ex) {
@@ -136,6 +194,8 @@ public final class FleetSearch {
             System.arraycopy(s.radius,0,j.radius,0,n);
             System.arraycopy(s.range,0,j.range,0,n);
             j.size=n;
+            j.indexed=false;
+            j.ready=0;
             j.done=false;
             pending.set(j);
             LockSupport.unpark(worker);
@@ -144,6 +204,14 @@ public final class FleetSearch {
             s.submitted++;
             s.pairs+=n;
         } catch(Throwable ex) { fail(ex); }
+    }
+
+    public static float distance(Object a,Object b) {
+        if(!enabled || !knownMath || !ProximityBatch.enabled || owner.get()!=Thread.currentThread() ||
+                !state.active || a==null || b==null)return -1;
+        Access v=state.access;
+        if(a.getClass()!=v.vector || b.getClass()!=v.vector)return -1;
+        return ProximityBatch.lookup(state.job,(float)v.x.get(a),(float)v.y.get(a),(float)v.x.get(b),(float)v.y.get(b));
     }
 
     public static void arm(Object target,Object observer) {
@@ -177,7 +245,7 @@ public final class FleetSearch {
                 if(j.x[i]!=x || j.y[i]!=y) continue;
                 s.cursor=i+1;
                 s.index=i;
-                if(!j.done) { s.late++; return -1; }
+                if(i>=j.ready) { s.late++; return -1; }
                 float result=j.distance[i];
                 if(!enabled || !Float.isFinite(result)) { s.miss++; return -1; }
                 s.hits++;
@@ -206,7 +274,7 @@ public final class FleetSearch {
         s.radius[i]=radius;
         s.range[i]=range;
         Job j=s.job;
-        if(!j.done || j.radius[i]!=radius || j.range[i]!=range || j.edge[i]!=edge) return original;
+        if(i>=j.ready || j.radius[i]!=radius || j.range[i]!=range || j.edge[i]!=edge) return original;
         if(j.sign[i]!=original) { mismatch(); return original; }
         s.accepted++;
         if(original>0) s.excluded++;
@@ -220,6 +288,7 @@ public final class FleetSearch {
 
     private static void report() {
         State s=state;
+        Agent.log("Tactical lookahead early="+s.early+" reused="+s.reused);
         Agent.log("Fleet search submitted="+s.submitted+" completed="+completed+" pairs="+s.pairs+
             " busy="+s.busy+" small="+s.small+" unsupported="+s.unsupported+" late="+s.late+
             " stale="+s.miss+" hits="+s.hits+" checked="+s.checked+" accepted="+s.accepted+

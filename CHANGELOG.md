@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.7.0 · Windows scheduling and campaign batches
+
+* Added an optional numerical reduction of commodity reach totals. The engine still performs every hostility test in order.
+* Published completed tactical distance groups earlier and reused the same distances for nine more tactical lookups. Kept the encounter changes in the installed launcher chain intact.
+* Added hardware-aware thresholds, a weather cooldown for unproductive grids and a larger immutable relation-key cache in Adaptive.
+* Reused a local hull-mod snapshot buffer between ships in the pinned campaign loop. Each nested call owns separate storage.
+* Projected moving ray bounds during grid construction. Rechecked all seven live inputs before use. Reduced duplicate grid probes and temporary collision-list allocations.
+* Fixed the high-resolution timer failure path to sleep only for the time still owed. Required successful native timer initialization in Windows validation.
+* Extended the isolated Windows harness with independent save slots, generated fleets, long-run measurements and per-stall JFR attribution.
+* Split the two-file player archive from the full developer distribution.
+* Measured 149.4 versus 134.6 FPS across two normal campaign pairs on the updated 330-mod installation. See the [matched comparisons](docs/RELEASE7.md) for variability, slow frames, accelerated play and combat. The ordered economy still causes long stalls.
+
+## 0.6.0 · 2027-01-01 · Campaign and combat batches
+
+* Added bounded numerical workers for circular orbit directions and projectile, collision and target grid bounds. Kept movement, decisions, mod callbacks and damage on the game thread.
+* Added separate histories for the current location and the sixty distant campaign groups. The optional tactical scan now issues work earlier and verifies the observer and list again on use.
+* Reduced repeated demand-source, memory and hull modification lookups in the pinned RC10 paths.
+* Added an optional high-resolution wait for the Fast Rendering limiter on 64-bit Windows, with the existing adaptive path as fallback.
+* Added balanced and combat configurations with matching validation profiles, engine fixtures and [measurement details](docs/BATCHES.md). The default properties remain unchanged.
+
 ## 0.5.0 · 2027-01-01 · Tactical fleet worker
 
 * Added opt-in fleet.properties and fleet-shadow.properties for the RC10 tactical proximity scan. The previous profiles retain their existing settings.

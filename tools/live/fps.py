@@ -6,14 +6,17 @@ import math
 import re
 
 def metrics(points):
-    durations=sorted(p[1] for p in points)
+    cpu=sum(p[2] for p in points) if all(p[2]>=0 for p in points) else -1
+    return summarize([p[1] for p in points],cpu)
+
+def summarize(durations,cpu):
+    durations.sort()
     n=len(durations)
     if n<2: raise ValueError("Window too short")
     def low(frac):
         k=math.ceil(n*frac)
         return 1e9*k/sum(durations[-k:])
     total=sum(durations)
-    cpu=sum(p[2] for p in points) if all(p[2]>=0 for p in points) else -1
     return [n,round(n*1e9/total,3),round(low(.01),3),round(low(.001),3),round(total/n/1e6,5),
             round(durations[math.ceil(n*.95)-1]/1e6,5),round(durations[math.ceil(n*.99)-1]/1e6,5),
             round(durations[-1]/1e6,5),round(cpu/n/1e6,5) if cpu>=0 else "",
@@ -59,20 +62,35 @@ def extract(root,label,start,stop):
     if len(marker)!=1: raise ValueError("Expected one state start in "+label)
     offset=int(marker[0])/1000
     events=read_gc(root/label/"gc.log")
+    # Long trials can contain several million frames. Keep durations only,
+    # and compute the shorter windows in one pass through the input.
+    width=10 if stop-start<=600 else 60
+    lo=start
+    total_cpu=block_cpu=prev=count=0
+    durations,block,segments=[],[],[]
+    def segment(a,b,values,spent):
+        return [label,a,b,*summarize(values,spent),*memory(events,offset+a,offset+b),
+                *progression(trial,offset+a,offset+b)]
     with (root/label/"frames.csv").open(encoding="utf-8") as stream:
         rows=csv.reader(stream)
         if next(rows)!=["end_ns","interval_ns","cpu_ns"]:raise ValueError(label)
-        data=[tuple(map(int,row)) for row in rows]
-    if len(data)+1!=int(re.search(r"end \w+ frames=(\d+)",trial)[1]): raise ValueError("Incomplete frame sequence")
-    prev=0
-    for t,dt,cpu in data:
-        if t-prev!=dt or dt<=0:raise ValueError("Invalid timestamp")
-        prev=t
+        for row in rows:
+            t,dt,cpu=map(int,row)
+            count+=1
+            if t-prev!=dt or dt<=0:raise ValueError("Invalid timestamp")
+            prev=t
+            if stop-start>width and t>=(lo+width)*1_000_000_000 and lo+width<=stop:
+                segments.append(segment(lo,lo+width,block,block_cpu))
+                block,block_cpu=[],0
+                lo+=width
+            if start*1_000_000_000<=t<stop*1_000_000_000:
+                durations.append(dt)
+                block.append(dt)
+                total_cpu=-1 if min(cpu,total_cpu)<0 else total_cpu+cpu
+                block_cpu=-1 if min(cpu,block_cpu)<0 else block_cpu+cpu
+    if count+1!=int(re.search(r"end \w+ frames=(\d+)",trial)[1]): raise ValueError("Incomplete frame sequence")
     if prev<stop*1e9: raise ValueError("Run shorter than measurement window")
-    def segment(lo,hi):
-        return [label,lo,hi,*metrics([p for p in data if lo*1e9<=p[0]<hi*1e9]),
-                *memory(events,offset+lo,offset+hi),*progression(trial,offset+lo,offset+hi)]
-    return [segment(start,stop)]+[segment(lo,lo+10) for lo in range(start,stop-9,10) if stop-start>10]
+    return [segment(start,stop,durations,total_cpu),*segments]
 
 def main():
     parser=argparse.ArgumentParser()

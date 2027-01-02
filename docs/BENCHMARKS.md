@@ -1,5 +1,11 @@
 # Performance and validation results
 
+## Campaign and combat in 0.6.0
+
+[Workloads, worker utilization and outcomes](BATCHES.md) · [Normal-speed campaign](results/BalancedFPS.html) · [Automated battle](results/CombatFPS.html) · [Reproduction](../tools/live/README.md)
+
+The current measurements use separate sessions for shadow checks and direct timing. The archive retains results from older JARs under their original release headings. Compare only trials within a series.
+
 ## Tactical worker in 0.5.0
 
 [CPU review, worker validation and campaign comparison](FLEET.md) compares the optional tactical path against the 0.4.0 paced profile. Earlier results below use their own controls.

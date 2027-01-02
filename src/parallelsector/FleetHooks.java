@@ -14,17 +14,25 @@ final class FleetHooks {
     static final String VECTOR="Lorg/lwjgl/util/vector/Vector2f;";
 
     static byte[] tactical(ClassFile cf,ClassModel model) {
-        int[] sites={0,0};
+        int[] sites={0,0,0};
         var updated=cf.transformClass(model,ClassTransform.transformingMethodBodies(
             m -> m.methodName().equalsString("advance") && m.methodType().equalsString("(F)V"),
             (b,e) -> {
                 if(e instanceof InvokeInstruction call) {
                     String owner=call.owner().asInternalName();
+                    if(owner.equals(Hooks.ROOT+"util/IntervalTracker") && call.name().equalsString("intervalElapsed")
+                            && call.type().equalsString("()Z")) {
+                        sites[2]++;
+                        Label skip=b.newLabel();
+                        b.with(e).dup().ifeq(skip).aload(0).getfield(model.thisClass().asSymbol(),"fleet",ClassDesc.ofInternalName(FLEET))
+                            .invokestatic(HELPER,"early",MethodTypeDesc.of(CD_void,CD_Object)).labelBinding(skip);
+                        return;
+                    }
                     if(owner.equals(FleetViews.REPO) && call.name().equalsString("getList")
                             && call.type().equalsString("(Ljava/lang/Class;)Ljava/util/List;")) {
                         sites[0]++;
                         b.with(e).dup().aload(0).getfield(model.thisClass().asSymbol(),"fleet",ClassDesc.ofInternalName(FLEET))
-                            .invokestatic(HELPER,"begin",MethodTypeDesc.of(CD_void,CD_List,CD_Object));
+                            .invokestatic(HELPER,"actual",MethodTypeDesc.of(CD_void,CD_List,CD_Object));
                         return;
                     }
                     if(owner.equals(FLEET) && call.name().equalsString("getVisibilityLevelTo")
@@ -37,7 +45,7 @@ final class FleetHooks {
                 }
                 b.with(e);
             }));
-        if(!Arrays.equals(sites,new int[]{1,1})) throw new IllegalStateException("Unrecognized tactical scan");
+        if(!Arrays.equals(sites,new int[]{1,1,1})) throw new IllegalStateException("Unrecognized tactical scan");
         return updated;
     }
 

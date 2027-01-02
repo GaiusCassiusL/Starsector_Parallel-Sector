@@ -1,8 +1,12 @@
 # Architecture and safety
 
+## Numerical workers in 0.6.0
+
+The [campaign and combat batches](BATCHES.md) use two independent single-producer workers. Each works on a bounded set of primitive arrays. An owner-thread check limits access to live simulation state. Slot publication and completion are independent of the weather pool. The workers may predict values that the caller never uses. Calls perform a full operand check and never wait for another thread. A separate optional Windows timer can handle limiter sleeps of one to four milliseconds before the adaptive path below.
+
 ## Tactical worker
 
-The optional [fleet search](FLEET.md) uses a one-slot handoff and a separate persistent daemon. The thread that enters the tactical scan first owns its buffers. Other threads pass through. One worker handles a whole batch because there are usually only a few dozen fleets. A zero worker count disables both worker paths. The configured count governs the weather pool and an enabled fleet scan adds one helper. The worker parks between batches.
+The optional [fleet search](FLEET.md) uses a one-slot handoff and a separate persistent daemon. The thread that enters the tactical scan first owns its buffers. Other threads pass through. One worker handles a whole batch because there are usually only a few dozen fleets. A zero worker count disables all worker paths. The configured count governs the weather pool and an enabled fleet scan adds one helper. The worker parks between batches.
 
 The scan never awaits completion. An atomic handoff publishes the input arrays. A volatile completion flag publishes the output arrays and permits buffer reuse. Before completion the campaign thread may compare read-only input coordinates and record new hints in its own separate arrays. It cannot read worker output or overwrite the active inputs. Each scan allocates no futures or tasks. The worker receives no class references from the game, entity instances, iterators, vectors, collections or callbacks. No save fields or new engine methods are required.
 
@@ -14,7 +18,7 @@ framePacing=true is independent of simulation work. It requires the observed sys
 
 The helper passes through zero waits and every duration except one millisecond. On a one-millisecond request it ordinarily sleeps and measures elapsed time. A per-thread score starts at zero. A wait longer than six milliseconds raises it by one up to three, and a timely wait lowers it by one down to zero. At a score of two or more the helper can actively wait for the full requested millisecond using System.nanoTime and Thread.onSpinWait. It checks for interruption and throws InterruptedException with cleared status as sleep would. The next eligible request after four seconds samples ordinary sleep again. The per-thread budget limits the number of one-millisecond requests handled this way per one-second accounting window. The default is 20 and the fast profile uses 60. Requests beyond that budget still sleep. OS preemption can extend either kind of wait.
 
-This opt-in hook applies to Fast Rendering's limiter wherever it runs, including menus or combat that use it. Live performance tests here cover the normal-speed campaign. Active waiting can increase power draw. The budget counts nominal requested time, so a preempted wait can finish late. Use next.properties to avoid it. The option never changes Windows timer settings, the FPS target, simulation time or rendering quality.
+This opt-in hook applies to Fast Rendering's limiter wherever it runs, including menus or combat that use it. Live performance tests here cover the normal-speed campaign and an automated battle. Active waiting can increase power draw. The budget counts nominal requested time, so a preempted wait can finish late. Use next.properties to avoid it. The option never changes Windows timer settings, the FPS target, simulation time or rendering quality.
 
 ## Additional RC10 campaign paths
 

@@ -176,6 +176,26 @@ def chain():
                     "Verified com/fs/starfarer/campaign/CampaignEngine", "Verified com/fs/starfarer/api/impl/campaign/terrain/HyperspaceAutomaton")):
                 raise RuntimeError("Unexpected campaign defaults")
     if args.pack:
+        for profile in ("balanced-shadow","balanced","adaptive-shadow","adaptive"):
+            text=execute("batches-"+profile,[*opens,"--enable-native-access=ALL-UNNAMED","-Dps.requireTimer=true",
+                "-Djava.library.path=../mikohime/windows",*agents,*option(profile),
+                "-javaagent:../"+spp+"/agent/StarsectorPrepatcherAgent.jar",
+                "-Dcom.fs.starfarer.settings.paths.mods=../mods","-Dcom.fs.starfarer.settings.paths.saves=../saves",
+                "-Dcom.fs.starfarer.settings.paths.logs=.","-cp",classpath,"BatchTest"],dest)
+            if "Native timer verified" not in text or "Batch predictions OK" not in text or not all("Verified com/fs/starfarer/"+n in text
+                    for n in ("campaign/rules/Memory","loading/specs/HullVariantSpec","campaign/CircularOrbit",
+                              "campaign/CampaignEngine","prototype/Utils","combat/E/G","combat/E/A")):
+                raise RuntimeError("Incomplete batch checks")
+            if profile.startswith("adaptive") and not all(s in text for s in (
+                    "Sweep predictions OK","Adaptive predictions OK","Verified com/fs/starfarer/campaign/ai/TacticalModule",
+                    "APPLIED fleetEncounterGeometry to com/fs/starfarer/campaign/BaseLocation",
+                    "Verified com/fs/starfarer/campaign/econ/reach/CommodityMarketData$o",
+                    "detected=true", "adaptive=true")):
+                raise RuntimeError("Incomplete adaptive checks")
+            if profile=="adaptive" and not all(s in text for s in ("Fleet loop snapshots OK",
+                    "Verified com/fs/starfarer/campaign/fleet/CampaignFleet",
+                    "APPLIED fleetSensorSelection to com/fs/starfarer/campaign/fleet/CampaignFleet")):
+                raise RuntimeError("Missing fleet buffer checks")
         for mode in ("fleet-shadow","fleet","fault"):
             profile="fleet-shadow" if mode=="fault" else mode
             label="FleetSafety" if mode=="fault" else "search-"+mode
@@ -302,8 +322,10 @@ if args.pack:
 if args.chain:
     chain()
 if args.pack:
-    for mode in ("mod-shadow","mod-experiment"):
+    for mode in ("mod-shadow","mod-experiment","balanced-shadow","balanced"):
         text=run("ModTest",mode,fixture)
+        if mode=="balanced-shadow" and not re.search(r"Direct market reads=[1-9]\d*",text):
+            raise RuntimeError("No direct market reads in validation")
         if ("Demand oracle OK" not in text or "Fleet oracle OK" not in text or "Wrapped list OK" not in text or
                 "Verified roiderUnion/hullmods/PhasenetTowScriptAdder" not in text or
                 "Verified data/kaysaar/aotd/tot/events/AoTDTradeDemandEvent" not in text):
@@ -336,4 +358,3 @@ if args.benchmark:
     table("GridBench",["original","grid"],r"^(objects,|\d+,)",[[]]*3,["0","1","2"])
     table("AnglesTest",["original","angles"],r"^(method|normalizeAngle|getAngleDiff|getCurrMaxAt),",[[]]*3,["0","1","2"])
 print("All checks passed:",out)
-

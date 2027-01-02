@@ -13,7 +13,19 @@ public final class DemandSources {
     static final String DATA="data/kaysaar/aotd/tot/scripts/commoditydata/AoTDAdditionalProdData";
     static volatile boolean enabled,baseKnown,tempKnown;
     static volatile WeakReference<ClassLoader> verified=new WeakReference<>(null);
-    static boolean validate;
+    static boolean validate,direct;
+    private static final LongAdder fastReads=new LongAdder();
+    private static final class Fields {
+        // getFlatMods() on the pinned superclass lazily creates a LinkedHashMap.
+        // Always invoke the original getter when it has not yet been created.
+        static final VarHandle FLAT=bind();
+        static VarHandle bind() {
+            try {
+                Class<?> c=Class.forName(BASE.replace('/','.'),false,DemandSources.class.getClassLoader());
+                return MethodHandles.privateLookupIn(c,MethodHandles.lookup()).findVarHandle(c,"flatMods",LinkedHashMap.class);
+            } catch(ReflectiveOperationException | LinkageError | RuntimeException ex) {return null;}
+        }
+    }
     private static final LongAdder checked=new LongAdder(),empty=new LongAdder(),keys=new LongAdder(),
         fallback=new LongAdder(),mismatches=new LongAdder();
     private static final ClassValue<MethodHandle> GET=new ClassValue<>() {
@@ -48,6 +60,7 @@ public final class DemandSources {
         enabled=!mode.equals("off");
         validate=mode.equals("validate");
         if (validate) Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            if(direct) Agent.log("Direct market reads="+fastReads.sum());
             scans.forEach((name,s)->Agent.log("Demand scan "+name+" calls="+s.calls.sum()+
                 " totalNs="+s.nanos.sum()+" maxNs="+s.max.get()));
             Agent.log("Demand sources validated="+checked.sum()+" empty="+empty.sum()+" keys="+keys.sum()+
@@ -71,6 +84,13 @@ public final class DemandSources {
             Class<?> type=data.getClass();
             if (baseKnown && tempKnown && type.getClassLoader()==verified.get()
                     && type.getName().equals("data.kaysaar.aotd.tot.scripts.commoditydata.AoTDAdditionalProdData")) {
+                if(direct && Fields.FLAT!=null) {
+                    var current=(LinkedHashMap<?,?>)Fields.FLAT.get(data);
+                    if(current!=null && current.getClass()==LinkedHashMap.class) {
+                        if(validate) fastReads.increment();
+                        return current;
+                    }
+                }
                 var map=(HashMap<?,?>)GET.get(type).invokeExact(data);
                 if (map.getClass()==LinkedHashMap.class) return map;
             }

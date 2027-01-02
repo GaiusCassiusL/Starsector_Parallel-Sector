@@ -20,6 +20,67 @@ Set-Content -Encoding ascii work/scenario.mf 'Premain-Class: benchmark.Scenario'
 jar cfm "$core\Scenario.jar" work/scenario.mf -C work/scenario benchmark
 ```
 
+## Windows 0.7.0 trials
+
+Complete the isolation steps above. Check that the save is a physical copy under the lab root. Use a unique label per launch. Run one JVM at a time and keep the window active. A launcher line beginning with a hash is ignored. The harness restores the Windows Continue preference after a load or isolated save if the new value points into the test lab.
+
+Example for the Adaptive candidate, from a Java 28 PowerShell session at the repository root, after setting `$slot` to the copied campaign directory name.
+
+```powershell
+.\tools\live\prepare.ps1 -Game $game -Label r7-live -Profile adaptive -Slot $slot -Seconds 180
+Push-Location $core
+try { java '@r7-live.txt' 1>r7-live-stdout.txt 2>r7-live-stderr.txt } finally { Pop-Location }
+.\tools\live\collect.ps1 -Label r7-live
+python tools/live/fps.py work/evidence work/live-fps.csv 10 170 r7-live
+python tools/live/workers.py work/evidence work/live-workers.csv r7-live
+python tools/live/progression.py work/evidence work/live-duration.csv r7-live --core $core
+```
+
+* Repeat the same launch with `-Profile original` for the no-agent control. For a 0.6.0 comparison extract its JAR to `work/r7/previous.jar` and select `-Profile combined -Archived06`. The launcher checks the archived hash. The file `combined.properties` is Balanced plus `grid=compact`. Do not enable JFR for timed comparisons.
+* Run `-Profile adaptive-shadow -ExtraFleets 96` with a copied campaign to compare the numerical workers in a generated dense system. The fixture spawns 96 patrols of four ships and refuses to save this scenario. Add `-FastForward` in a separate trial to use the game's configured campaign multiplier.
+* For a battle omit `-Slot` and select `-Profile sweep-shadow` or `-Profile sweep`. Keep gameplay mods enabled for the pack check. Use `-NoGameplayMods` for the separate reduced battle. Use a fresh label and 75 seconds for each and score seconds 10 through 70.
+* For generated hyperspace travel omit the slot and use `-NoGameplayMods -VanillaCampaign`. The generated character starts in hyperspace and heads toward the test destination. Confirm changing coordinates in the trial log. Generated campaigns and extra patrols are separate from real late-game saves.
+* Use `-SaveCopy` with a copied slot for each save test. The harness creates a new directory beginning with `save_ps_roundtrip_` and requires both the descriptor and campaign data. Load that new directory with `-Slot` in a fresh JVM. Confirm another unpaused time progression before counting a successful round trip.
+* For long sessions use up to 14,400 seconds. The duration report excludes gaps over five seconds, a stopped clock, pauses and transitions between campaign and combat. Long FPS reports have one-minute subwindows. Do not score a paused window as active gameplay.
+* Use `-Stacks` on a separate direct trial for CPU analysis. It puts the JFR flags before the main class and selects a three-millisecond execution sample period. Check the completed recording with `java tools/FrameSamples.java work/evidence/r7-trace 10 190`. The JVM start clock and the test's uptime marker align sample times to within a few milliseconds. Inclusive stack counts overlap.
+
+Before removing an isolated copy, check the collections against the raw inputs with `python tools/live/audit.py $core work/evidence work/normal-audit.csv 10 170 r7-control=original r7-ref=combined r7-live=adaptive` using the actual labels. Audit the shadow profile separately. Keep raw diagnostics under work. They may contain local paths and save names.
+
+## Comparing configurations
+
+If the installed mod set changes, start a separate series. Verify the copied files and use different labels for every launch. The two release series used the same enabled list. Three installed components differed. Record these folders with `python tools/live/pack.py work/r7/previous-pack work/live/mods work/versions.csv` when both sets are available. The script excludes top-level logs and caches. It also records separate hashes of the graphics JAR and the class named in the launcher rollback.
+
+For the updated normal campaign, run two matched pairs in control, Adaptive, Adaptive, control order. Score seconds 10–170. Use a separate `-FastForward` pair over seconds 10–155 of 165, and a separate `-ExtraFleets 96` pair over seconds 10–190 of 200. Use one workload per report. Never mix configurations in a pair. The comparison tool reads the audited files from the same directory as the destination HTML. For example, after collecting the four normal trials with the labels below, run
+
+```powershell
+python tools/live/audit.py $core work/evidence work/UpdatedNormalAudit.csv 10 170 r7-g6-ref1=original r7-g6-ps1=adaptive r7-g6-ps2=adaptive r7-g6-ref2=original
+python tools/live/fps.py work/evidence work/UpdatedNormalFPS.csv 10 170 r7-g6-ref1 r7-g6-ps1 r7-g6-ps2 r7-g6-ref2
+python tools/live/compare.py work/UpdatedFPS.html "UpdatedNormal=Normal campaign"
+```
+
+Use `progression.py --core` on completed agent trials to compare each tested binary to the release and the raw logs and frames to the collected evidence. The output records the profile and SHA-256 hashes of the binary, profile, current lab harness, frame stream and GC log. Keep the same Scenario.jar throughout the series. Exclude controls, earlier binaries and duplicate labels. The command also rejects identical frame streams under different labels. The elapsed time is a coverage measure. Keep performance comparisons separate from validation, diagnostic and stability runs.
+
+The extended test completed 1,200 seconds of normal-speed campaign time. A separate session configured for 8,000 seconds was stopped early and excluded. Use the same copied slot. In a background window RC10 can idle before the first frame of a paused save. For the interrupted session only, the lab set `idleWhileWindowNotVisible` to false in its own copy of `starsector-core/data/config/settings.json`. Keep the original file and restore it after the run. All matched FPS comparisons used the original setting. No launcher change is needed for ordinary play.
+
+For generated travel dismiss the hyperspace tutorial with the option to remember it cleared. The distance column adds the straight-line distances between consecutive active hyperspace positions. It excludes pauses and gaps. Use `python -B test/LiveEvidenceTest.py` to check time accounting, reported lows, long windows, truncated streams and validation counts without a game installation.
+
+## Observing worker CPU time
+
+Build a separate test agent with the same Java 28 JDK. It is only for the isolated lab.
+
+```powershell
+javac -d work/cpu-probe tools/live/CpuProbe.java
+Set-Content -Encoding ascii work/probe.mf 'Premain-Class: benchmark.CpuProbe'
+jar cfm "$core\CpuProbe.jar" work/probe.mf -C work/cpu-probe benchmark
+.\tools\live\prepare.ps1 -Game $game -Label r7-cores -Profile adaptive -Slot $slot -CpuProbe -Seconds 125
+Push-Location $core
+try { java '@r7-cores.txt' 1>r7-cores-stdout.txt 2>r7-cores-stderr.txt } finally { Pop-Location }
+.\tools\live\collect.ps1 -Label r7-cores
+python tools/live/cpu.py "$core/r7-cores-stderr.txt" work/thread-cpu.csv
+```
+
+The probe records the Windows logical processor at game-frame and worker-job entry. It reads per-thread JVM CPU time at the beginning and end of the simulation, excluding loading and saving. Processor numbers describe scheduling over the entire run. Migration can produce several numbers for one thread. CPU time divided by wall time estimates each thread's share of a single logical CPU. Very short jobs can round down to zero in the Windows timer. Instrumentation adds work and these results must be kept out of direct timing comparisons.
+
 ## Direct FPS protocol
 
 Choose a copied save by directory name. The examples use a placeholder for its private name. In each trial prepare.ps1 writes a new JVM argument file, selects an independent GC log and, when requested, copies the production JAR and its selected properties under the trial label. Check that all game, mod, screenshot, cache and save paths stay inside the copy. Relative paths assume the working directory is the copied starsector-core. Inspect the output and use one JVM at a time. The example below starts one visible test session.
@@ -163,7 +224,60 @@ python tools/live/summarize.py java work/evidence work/tables trial-base trial-f
 
 The tool rejects incomplete intervals. Its GC log alignment is approximate, based on trial uptime at the start of the state and the first recorded interval. Missing GC logs give blank pause fields. The CSV stores aggregates, class names and source labels. Review paths before sharing. Keep recordings and unsanitized launch output private.
 
-### 0.5.0 fleet comparison
+## Reproduce the 0.6.0 comparisons
+
+Follow the isolation and direct FPS protocol above. Keep the initial game and mod settings fixed. Use the copied slot and the game's own normal speed for the campaign. Keep VSync off and FPS set to 240 in the copy. Retain the launcher agents for the campaign. Skip JFR and the crossover flag for every session below. To run the old paced control, extract dist/ParallelSector.jar from the 0.5.0 distribution to work/r6/previous.jar. The preparation script checks its SHA-256.
+
+Use the following list with the per-run preparation, launch and collection steps above. Wait for a normal exit before starting the next run. Each profile file is copied from dist. Do not edit a staged file. The trial names preserve local numbering, including gaps left by development builds and separate validation runs.
+
+| Trial | Profile | Settings for prepare.ps1 |
+| --- | --- | --- |
+| r6-s3 | balanced-shadow | -Slot $slot -Seconds 155 |
+| r6-battle-s3 | combat-shadow | -NoGameplayMods -Seconds 75 |
+| r6-battle-a3, r6-battle-a4 | original | -NoGameplayMods -Seconds 75 |
+| r6-battle-b5, r6-battle-b6 | combat | -NoGameplayMods -Seconds 75 |
+| r6-a1, r6-a2 | paced | -Slot $slot -Seconds 140 -Archived05 |
+| r6-b7, r6-b8, r6-b9 | balanced | -Slot $slot -Seconds 140 |
+| r6-o1, r6-o2 | original | -Slot $slot -Seconds 140 |
+
+The direct comparisons are ordered below. A1 in the campaign was recorded before the final validation and battle runs. To reproduce this comparison on another day, run the direct measurements consecutively in the given order after validation. Allow for compilation, thermal and simulation variability. Keep the raw evidence private. Run the audits before removing the lab. Each validation uses a separate audit. The FPS comparisons require matching launcher settings, controls and the release JAR in dist.
+
+```powershell
+$labCore = 'work/live/starsector-core'
+$evidence = 'work/evidence'
+python tools/live/audit.py $labCore $evidence work/BalancedShadowAudit.csv 10 130 r6-s3=balanced-shadow
+python tools/live/audit.py $labCore $evidence work/CombatShadowAudit.csv 10 70 r6-battle-s3=combat-shadow
+python tools/live/audit.py $labCore $evidence work/CombatAudit.csv 10 70 r6-battle-a3=original r6-battle-b5=combat r6-battle-b6=combat r6-battle-a4=original
+python tools/live/fps.py $evidence work/CombatBatchFPS.csv 10 70 r6-battle-a3 r6-battle-b5 r6-battle-b6 r6-battle-a4
+python tools/live/report.py work/CombatBatchFPS.csv work/CombatFPS.html work/CombatAudit.csv
+python tools/live/audit.py $labCore $evidence work/BalancedAudit.csv 10 130 r6-a1=paced r6-b7=balanced r6-b8=balanced r6-a2=paced r6-o1=original r6-b9=balanced r6-o2=original
+$labels = 'r6-a1','r6-b7','r6-b8','r6-a2','r6-o1','r6-b9','r6-o2'
+python tools/live/fps.py $evidence work/BalancedFPS.csv 10 130 @labels
+python tools/live/fps.py $evidence work/BalancedWarm.csv 70 130 @labels
+python tools/live/fps.py $evidence work/BalancedExtended.csv 10 135 @labels
+python tools/live/stalls.py $evidence work/BalancedStalls.csv 10 130 @labels --peak
+python tools/live/stalls.py $evidence work/BalancedExtendedStalls.csv 10 135 @labels --peak
+python tools/live/report.py work/BalancedFPS.csv work/BalancedFPS.html work/BalancedAudit.csv
+```
+
+To check how much of the combat improvement is explained by frame pacing, run three more battles with the same options. Use timer.properties for r6-battle-t1 and r6-battle-t2, with a combat.properties session named r6-battle-b7 between them. The last direct control A4 is included as a reference in this second table. Count it only once. Run one more combat-shadow session called r6-battle-s4 for a separate CPU sample.
+
+```powershell
+python tools/live/audit.py $labCore $evidence work/TimerAudit.csv 10 70 r6-battle-a4=original r6-battle-t1=timer r6-battle-b7=combat r6-battle-t2=timer
+python tools/live/fps.py $evidence work/TimerFPS.csv 10 70 r6-battle-a4 r6-battle-t1 r6-battle-b7 r6-battle-t2
+python tools/live/audit.py $labCore $evidence work/CombatThreadAudit.csv 10 70 r6-battle-s4=combat-shadow
+python tools/live/batches.py $evidence work/BatchWorkers.csv r6-s3 r6-b7 r6-b8 r6-b9 r6-battle-s3 r6-battle-b5 r6-battle-b6 r6-battle-b7 r6-battle-s4
+```
+
+For CPU diagnostics, use the validation session only. In a second PowerShell window, about ten seconds after the combat start marker or twenty seconds after the campaign start marker, run the following command with the process ID returned by Start-Process. For campaign use label r6-s3 and a 101-second sample. The script maps the JDK thread IDs to the Windows thread list and subtracts two readings of accumulated processor time. The JVM row includes every worker. Very short spans can round to zero because of OS clock granularity.
+
+```powershell
+.\tools\live\threads.ps1 -Game $game -ProcessId $p.Id -Label r6-battle-s4 -Seconds 51 | Export-Csv work/CombatCPU.csv
+```
+
+The primary rate is frames divided by measured interval length. The lows invert the mean of the slowest fraction of intervals. Compare per-run statistics before taking group means. Use the longer and warmer campaign windows to check sensitivity to rare stalls. Worker counters cover the entire process, including menus. Ready means the job finished by the time the game asked for the result. Hit means it was ready and all required inputs matched.
+
+## 0.5.0 fleet comparison
 
 Use one isolated lab for the whole series. Extract the archived 0.4.0 agent as `work/cpureview/previous.jar` and prepare two controls with `-Profile paced -ArchivedPaced`. The launcher verifies the old JAR digest. Prepare both 0.5.0 candidates with `-Profile fleet`. Use 140 seconds and the same copied campaign slot, no fast-forward and no JFR. Run those four in A1, B1, B2, A2 order. For the whole-profile comparison run O1, B3, O2 afterward, where O uses -Profile original and B3 uses -Profile fleet. Run a separate `-Profile fleet-shadow -Seconds 110` trial before using the new path. Copy the lines beginning with [Parallel Sector] from each stderr log to agent.log alongside the trial log, frame times and GC log in its evidence directory.
 

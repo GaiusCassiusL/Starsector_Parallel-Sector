@@ -1,5 +1,18 @@
 # RC10 engine map
 
+## Additional 0.6.0 call sites
+
+| Site in the verified classes | Use |
+| --- | --- |
+| CampaignEngine.advance, CampaignClock.convertToDays and the current location timing marker | Start one job per eligible step and separate local from distant history. |
+| CircularOrbit.advance(float), rate in local slot 4, currAngle write | Arm one direction lookup and remember the normalized angle for the next visit. |
+| prototype.Utils.o00000(float) returning Vector2f | Verify the float radian operand in slot 2 before replacing the Math.cos and Math.sin components. |
+| campaign.rules.Memory.getString and loading.specs.HullVariantSpec.getAllMods | Specialize ordinary LinkedHashMap and LinkedHashSet access on the caller. |
+| combat.E.A and combat.E.G | Capture the collision grid population, submit before the ray pass and query predicted integer bounds at removeObject and getCheckIterator. The compact iterator remains a separate G$o change. |
+| TacticalModule and IntervalTracker.intervalElapsed | Start a speculative distance calculation using weak hints from the previous eligible call. Verify list identity before consumption. |
+
+See [working sets and fallbacks](BATCHES.md). Each transformation is limited to pinned class bytes and checks the shape of the call site.
+
 ## Tactical fleet visibility in 0.5.0
 
 | RC10 site | How Parallel Sector uses it |

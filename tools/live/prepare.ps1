@@ -3,11 +3,17 @@ param(
     [Parameter(Mandatory=$true)][ValidatePattern('^[a-z0-9_-]+$',Options='None')][string]$Label,
     [Parameter(Mandatory=$true)][ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Profile,
     [string]$Slot='',
-    [ValidateRange(15,600)][int]$Seconds=140,
+    [ValidateRange(15,14400)][int]$Seconds=140,
     [switch]$FastForward,
     [switch]$NoGameplayMods,
     [switch]$VanillaCampaign,
     [switch]$ArchivedPaced,
+    [switch]$Archived05,
+    [switch]$Archived06,
+    [switch]$SaveCopy,
+    [switch]$Stacks,
+    [switch]$CpuProbe,
+    [ValidateRange(0,256)][int]$ExtraFleets=0,
     [switch]$Crossover,
     [switch]$Jfr
 )
@@ -18,8 +24,11 @@ $core=Join-Path $lab 'starsector-core'
 if (!(Test-Path -LiteralPath "$lab\isolated-ps-lab") -or !(Test-Path -LiteralPath "$core\Scenario.jar")) {
     throw 'Missing isolated lab or Scenario.jar'
 }
-if ($Slot -and ($Slot -notmatch '^save_[^:/\\\s"''#]+$' -or !(Test-Path -LiteralPath "$lab\saves\$Slot\campaign.xml"))) {throw 'Invalid local slot'}
+if ($Slot -and ($Slot -notmatch '^save_[^:/\\\s"''#]+$' -or
+    (!(Test-Path -LiteralPath "$lab\saves\$Slot\campaign.xml") -and !(Test-Path -LiteralPath "$lab\saves\$Slot\campaign.zip")))) {throw 'Invalid local slot'}
 if ($Slot -and $NoGameplayMods) {throw 'Do not load a modded slot without its gameplay mods'}
+if ($SaveCopy -and !$Slot) {throw 'Save tests need an isolated campaign slot'}
+if ($ExtraFleets -and (!$Slot -or $SaveCopy)) {throw 'Extra fleets are for disposable, unsaved scenario tests only'}
 if ($VanillaCampaign -and !$NoGameplayMods) {throw 'Use -NoGameplayMods for a vanilla campaign'}
 if ($Crossover -and (!$Slot -or $FastForward -or $Profile -cnotin @('campaign','next') -or $Jfr -or $Seconds -lt 230)) {
     throw 'Crossover requires a normal-speed campaign slot, campaign or next profile and 230 seconds or more'
@@ -75,8 +84,37 @@ if ($ArchivedPaced) {
         throw 'Expected archived Parallel Sector 0.4.0 jar'
     }
 }
+if ($Archived05) {
+    if ($Profile -cne 'paced' -or $ArchivedPaced) {throw 'Choose one archived paced build'}
+    $agentJar=Join-Path $project 'work\r6\previous.jar'
+    if ((Get-FileHash -LiteralPath $agentJar -Algorithm SHA256).Hash -ne '2492d3f5c3109d15367000d5aff81dbd22617859148962858f040ebab384670f') {
+        throw 'Expected archived Parallel Sector 0.5.0 jar'
+    }
+}
+if ($Archived06) {
+    if ($Archived05 -or $ArchivedPaced -or $Profile -cnotin 'balanced','combat','timer','combined') {throw 'Choose a supported 0.6.0 reference profile'}
+    $agentJar=Join-Path $project 'work\r7\previous.jar'
+    if ((Get-FileHash -LiteralPath $agentJar -Algorithm SHA256).Hash -ne '1BF0CD5A775087815FAFC36E49490284E653B33AC3A8E6DF3FDDA65A76478266') {
+        throw 'Expected archived Parallel Sector 0.6.0 jar'
+    }
+}
+if ($CpuProbe -and ($Stacks -or $Jfr -or $Crossover -or !(Test-Path -LiteralPath "$core\CpuProbe.jar"))) {
+    throw 'Use a separate direct diagnostic JVM with CpuProbe.jar'
+}
+if ($Stacks) {
+    if ($Jfr -or $Crossover) {throw 'Stack sampling requires a separate direct trial'}
+    $jfrTool=Join-Path $Game 'jdk-28+29\bin\jfr.exe'
+    & $jfrTool configure --input profile.jfc --output "$core\$Label.jfc" 'jdk.ExecutionSample#period=3 ms' | Out-Null
+    if ($LASTEXITCODE) {throw 'JFR configuration failed'}
+}
 $lines=@(
+    if ($Stacks) {
+        '-XX:FlightRecorderOptions=stackdepth=128'
+        "-XX:StartFlightRecording=name=PS7,settings=$Label.jfc,maxsize=320m,dumponexit=true,filename=$Label.jfr"
+    }
     if (!$Jfr) {"-Dps.direct=$Label"}
+    if ($SaveCopy) {'-Dps.save=true'}
+    if ($ExtraFleets) {"-Dps.extraFleets=$ExtraFleets"}
     if ($Slot) {"-Dps.load=$Slot"}
     if ($FastForward) {'-Dps.fastForward=true'}
     if ($Crossover) {'-Dps.crossover=true'}
@@ -88,11 +126,13 @@ $lines=@(
     '-DstartFS=false'
     '-DstartSound=false'
     foreach ($item in Get-Content -LiteralPath "$Game\Miko_Simple.txt") {
+        if ($item.TrimStart().StartsWith('#')) {continue}
         if (Test-ParallelSectorArgument $item) {continue}
         if ($item -match '(?:^|\s)"?-Dps\.' -or $item -match '^\s*"?@') {
             throw 'Unsupported embedded launcher or benchmark arguments'
         }
         if ($item -match '^\s*"?-javaagent:.*StarsectorPrepatcherAgent\.jar') {
+            if ($CpuProbe) {'-javaagent:CpuProbe.jar'}
             '-javaagent:Scenario.jar'
             if ($Profile -ne 'original') {"-javaagent:$Label.jar=$Label.properties"}
         }

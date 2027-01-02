@@ -1,42 +1,51 @@
-# Parallel Sector 0.5.0
+# Parallel Sector 0.7.0
 
-Parallel Sector is a standalone Java 28 agent for **Starsector 0.98.5a-RC10**. Use **paced.properties** for the measured Windows mod pack. It adds faction and system lookup optimizations, typed orbit calls, fleet and market improvements, and adaptive waits in Fast Rendering. The unconfigured agent retains the conservative campaign default. No installer, game JAR edit or saved-game field is required.
+Parallel Sector is a Java 28 performance agent for Starsector 0.98.5a-RC10 on Windows 11. The game thread still owns the simulation, callbacks and renderer. Workers perform selected numerical calculations while the game thread continues. A changed input or late result leaves the game on its usual calculation.
 
-**The new fleet worker is experimental.** In two normal-speed pairs 0.4.0 paced averaged 184.9 FPS and the 0.5.0 fleet profile averaged 183.0 FPS. In a separate validation run all 28,403 available distances matched. The worker usually finished after the game needed the result. Leave it off for routine play on the tested setup. Across the seven-run series the full 0.5.0 fleet profile averaged 181.9 FPS and a 32.9 FPS 1% low. The two runs without Parallel Sector averaged 163.6 FPS and a 36.9 FPS 1% low.
+**[Download Parallel Sector 0.7.0 for Windows](https://github.com/GaiusCassiusL/Starsector_Parallel-Sector/releases/download/v0.7.0/ParallelSector-0.7.0-player.zip)** · The player ZIP contains only `ParallelSector.jar` and `adaptive.properties`. The full archive adds source, tests, measurements and optional profiles.
 
-[0.5.0 campaign comparison](docs/results/FleetFPS.html) · [CPU and worker results](docs/FLEET.md)
+**Normal campaign, 330-mod Windows setup** — after the latest pack update, Adaptive averaged **149.4 FPS**, up from **134.6 FPS** without Parallel Sector (+11.0%). Both pairs improved average FPS over 160-second windows. The mean 1% low rose from 21.0 to 21.9 FPS, with a decrease in the second pair. Main-thread CPU time fell from 7.27 to 6.46 ms per frame. Long economy stalls remain. A separate thread probe on the earlier configuration measured 97.7% of one CPU on the main thread and 1.34% on the agent workers combined.
 
-**In 0.4.0, normal-speed campaign FPS rose from 171.99 to 184.09 (+7.04%) with paced.properties** in two matched pairs on a copied 330-mod Nexerelin save. The final-minute gain was 6.19%. The primary 1% low fell from 37.24 to 35.98 FPS. Long stalls remain, and extending the timing window by five seconds changes the direction of the low. The experimental 60 ms budget was inconsistent.
+[0.7.0 results](docs/RELEASE7.md) · [Interactive comparison](docs/results/AdaptiveFPS.html) · [CPU measurements](docs/THREADS.md) · [Scheduling and safety](docs/SCHEDULING.md) · [Install](#install-on-this-windows-setup)
 
-[Earlier 0.4.0 FPS comparison](docs/results/FinalFPS.html) · [All trials and limitations](docs/BENCHMARKS.md) · [Configuration and compatibility](docs/COMPATIBILITY.md)
+## Install on this Windows setup
 
-The test measured game-loop intervals at 1280×800 with VSync off and a 240 FPS limit. The test cannot predict an individual FPS increase in a different scene. The default and campaign profiles use the same two optimizations. The 2× mod experiment remains unproven and its earlier build lost FPS.
+1. Close Starsector. Keep a copy of the launch configuration you actually use. The game root on the tested machine is `D:\Starsector\Starsector`. The working directory for the game JVM is `starsector-core`.
+2. Extract the player ZIP into `starsector-core`. From the full archive, copy only `dist/ParallelSector.jar` and one chosen properties file to `starsector-core`. Keep the filenames intact. Use the actual Java 28 installation. The system Java on PATH here was Java 8.
+3. For the active Mikohime launcher, edit **Miko_Simple.txt** at the game root. Put one agent argument immediately before the StarsectorPrepatcher agent, after AFAP. Keep logging, FR Resource Cache, Fast Rendering, AFAP and Prepatcher in their existing relative order. Retain all existing options on those lines. A regenerated Mikohime profile may need the line restored.
+4. For a launcher that actually uses **vmparams**, insert the same argument before `-classpath` on its existing argument line. If its JVM does not start in starsector-core, use paths relative to its actual working directory, or quote the entire argument with absolute paths. Use just one launch configuration per run.
+5. Launch normally, then inspect the newest `parallel-sector/<UTC timestamp>-<pid>/agent.log` under the JVM working directory. Look for the correct engine version, modes and positive Verified entries for the modules in use. Some targets first load when entering a campaign or battle. Unknown or already loaded classes may remain untouched.
 
-Replace older properties files when upgrading. The default enables just system-name lookup and weather lookahead. Older releases used different defaults. Combat experiments and profiling stay off unless explicitly selected.
+For the player ZIP use this single argument.
+
+```text
+-javaagent:ParallelSector.jar=adaptive.properties
+```
+
+Adaptive combines the campaign and compact combat settings with the new scheduling, proximity, market and projectile paths. For validation with the full archive, use `adaptive-shadow.properties` on a copied save, review the validation log, then use `adaptive.properties` for timing. A shadow profile measures agreement and carries extra overhead. Use `combined.properties` from the full archive for the previous Balanced plus compact grid configuration.
 
 | What to read | Contents |
 | --- | --- |
+| [Earlier releases](docs/PREVIOUS.md) | Historical results for 0.4.0 through 0.6.0 |
 | [Benchmarks](docs/BENCHMARKS.md) | Live timings, replay measurements, costs and limits |
 | [Engine map](docs/ENGINE.md) | Verified call sites, obfuscated names and candidate workloads |
 | [Architecture](docs/ARCHITECTURE.md) | Algorithms, worker isolation, fallback paths and metric definitions |
 | [Compatibility](docs/COMPATIBILITY.md) | Tested configurations, validation matrix and known issues |
 | [Changelog](CHANGELOG.md) | Changes in this build |
 
-## Install on this Windows setup
+## Alternative profiles
 
-1. Close Starsector. Keep a copy of the launch configuration you actually use. The game root on the tested machine is `D:\Starsector\Starsector`. The working directory for the game JVM is `starsector-core`.
-2. Copy `dist/ParallelSector.jar` and the desired properties files from `dist` to `starsector-core`. Keep the filenames intact. Use the actual Java 28 installation. The system Java on PATH here was Java 8.
-3. For the active Mikohime launcher, edit **Miko_Simple.txt** at the game root. Put one agent argument immediately before the StarsectorPrepatcher agent, after AFAP. Keep logging, FR Resource Cache, Fast Rendering, AFAP and Prepatcher in their existing relative order. Retain all existing options on those lines. A regenerated Mikohime profile may need the line restored.
-4. For a launcher that actually uses **vmparams**, insert the same argument before `-classpath` on its existing argument line. If its JVM does not start in starsector-core, use paths relative to its actual working directory, or quote the entire argument with absolute paths. Use just one launch configuration per run.
-5. Launch normally, then inspect the newest `parallel-sector/<UTC timestamp>-<pid>/agent.log` under the JVM working directory. Look for the correct engine version, modes and positive Verified entries for the modules in use. Some targets first load when entering a campaign or battle. Unknown or already loaded classes may remain untouched.
-
-For the tested 330-mod campaign configuration, copy both ParallelSector.jar and paced.properties from dist and use this single argument.
+For the earlier full-pack configuration with the standard grid iterator, use the following argument.
 
 ```text
--javaagent:ParallelSector.jar=paced.properties
+-javaagent:ParallelSector.jar=balanced.properties
 ```
 
-This selects the campaign, market and mod optimizations and an adaptive one-millisecond wait in Fast Rendering. Active waiting can use additional power. The guard is limited to 20 one-millisecond requests per second on the limiter thread and only engages after repeated late sleeps. The higher-budget fast.properties gave inconsistent results and is experimental. For the same optimizations with the wait guard off use next.properties. Use next-shadow.properties on a copy of the save to check the pack-specific results first.
+This profile enables the campaign, market and pack optimizations, the orbit and combat workers, and a high-resolution Windows frame timer. It leaves tactical prediction and the compact combat iterator off. Run balanced-shadow.properties first on a copy to check the pinned hooks. Check the log for the version and nonzero validation counts. See the worker checks below.
+
+For just the tested limiter improvement, use `-javaagent:ParallelSector.jar=timer.properties`. The 0.7.0 modded battle measurements use `-javaagent:ParallelSector.jar=sweep.properties`. The earlier 0.6.0 reduced battle comparison used `combat.properties`. These are standalone profiles in the full ZIP. Use one argument per launch.
+
+The prior paced.properties settings remain available with adaptive one-millisecond waits, which can increase power use. The fast.properties experiment allows more active waiting and gave inconsistent results. Select next.properties for the earlier pack optimizations without frame pacing.
 
 For the conservative default with weather and system names only, use this argument with the supplied default properties or no default file.
 
@@ -62,6 +71,16 @@ After a normal exit, check log counts for actual coverage and zero mismatches. V
 | profile.properties | Profiling baseline, no simulation optimizations |
 | validate.properties | JFR plus shadow comparisons for four engine modules |
 | measured.properties | Same probes as profile.properties plus campaign defaults. Combat changes off. |
+| combined.properties | Balanced with the compact grid iterator enabled. |
+| adaptive.properties | Player ZIP configuration. Combined plus CPU detection, adaptive scheduling, fleet list reuse, tactical and market workers, and projectile sweeps. |
+| adaptive-shadow.properties | Validation for Adaptive. Compares the numerical jobs and compact iterator against RC10. |
+| sweep.properties | Combat, compact grid, projectile sweeps and CPU detection. Campaign features are off. |
+| sweep-shadow.properties | Check projectile sweep bounds, body order, grid cells and iterator results. |
+| balanced.properties | Paced pack with the Windows timer, memory and market shortcuts, orbit and combat workers. The compact combat iterator and tactical worker stay off. |
+| balanced-shadow.properties | Test orbit, fleet, combat and pack predictions. Uses the new timer and memory paths. Run only on a copy. |
+| combat.properties | Combat grid worker, compact iterator and Windows timer. Campaign optimizations are off. |
+| timer.properties | Windows frame limiter only. No worker threads or gameplay changes. |
+| combat-shadow.properties | Check combat cell bounds and iterator results while retaining the original results. |
 | fast.properties | Experimental full pack plus adaptive one-millisecond waits with a 60 ms budget per second. |
 | paced.properties | Full pack plus adaptive one-millisecond waits with a 20 ms budget per second. |
 | fleet.properties | Experimental paced profile with one additional worker for tactical distance and visibility candidates. |
@@ -87,7 +106,11 @@ The file after `=` replaces the default file. It is UTF-8 Java properties. A mis
 | output | Relative to working directory or absolute. Default parallel-sector. |
 | recordingMiB | 16–4096. Default 256 per session. Older chunks can roll out. Separate sessions accumulate on disk. |
 | weather | off, validate, serial or parallel. Default off. |
-| workers | auto, 0 for no workers or 1–64. Auto enables one weather worker on machines with at least four logical CPUs. An enabled fleet module has one additional daemon when this value resolves to at least one. |
+| workers | auto, 0 or 1–64. Auto selects one weather worker on machines with at least four logical CPUs. A positive value permits one additional daemon per enabled fleet, orbit or combat module. Zero disables all workers. |
+| orbitBatch, combatBatch | off (default), validate or parallel. Compute orbit directions or combat grid bounds on separate numerical workers. |
+| campaignLoops | true or false. Default false. Reduce repeated Memory.getString lookups and size the HullVariantSpec.getAllMods result list. |
+| fastDemand | true or false. Default false. Read the initialized demand map directly in the pinned demandSources adapter. |
+| preciseTimer | true or false. Default false. Use a high-resolution Windows wait for the framePacing hook. Requires native access. Falls back to the adaptive wait when unavailable. |
 | fleetSearch | off (default), validate or parallel. Only the tactical campaign scan is eligible. |
 | fleetMin | 2–1024. Default 16. Fleet lists outside the configured minimum and fixed maximum run in the engine. |
 | parallelMinCells | Positive integer. Default 1048576. Used for synchronous parallel batches only. |
@@ -105,9 +128,15 @@ The file after `=` replaces the default file. It is UTF-8 Java properties. A mis
 | fleetViews | off, validate or live. Requires roider. Use validate with roider=validate. Default off. |
 | demandSources | off, validate or view. Default off. Targets the installed AoTD scheduler fork. |
 
-## Try the tactical worker
+## Check worker results
 
-Copy the 0.5.0 JAR and the two fleet profiles from dist. Select one agent argument at a time. Start with `-javaagent:ParallelSector.jar=fleet-shadow.properties` on a copy of your campaign. Look for `Verified com/fs/starfarer/campaign/ai/TacticalModule` and `Verified com/fs/starfarer/campaign/BaseCampaignEntity`. On normal exit the final Fleet search line should have positive checked and accepted counts and zero mismatches. With `-javaagent:ParallelSector.jar=fleet.properties`, hits count distances consumed directly and checked is zero by design. Returning to paced.properties disables the new module.
+Run `adaptive-shadow.properties` on a copied campaign or `sweep-shadow.properties` in a separate battle. On normal exit check the agent log for positive comparison counts and zero mismatches in the exercised paths. In combat, the grid comparison total includes both ordinary bodies and projectile sweeps. Live profiles use predictions directly and report zero checks. Late results or changed inputs return to the engine calculation. See [scheduling and safety](docs/SCHEDULING.md).
+
+The optional high-resolution wait uses the JDK foreign function API. The tested launcher already grants native access. Without it the agent can still use the adaptive limiter. Remove preciseTimer or set it to false to use just the older adaptive path. Disable framePacing to leave all limiter calls alone.
+
+## Test the tactical worker in isolation
+
+Copy the 0.7.0 JAR and the two fleet profiles from dist. Select one agent argument at a time. Start with `-javaagent:ParallelSector.jar=fleet-shadow.properties` on a copy of your campaign. Look for `Verified com/fs/starfarer/campaign/ai/TacticalModule` and `Verified com/fs/starfarer/campaign/BaseCampaignEntity`. On normal exit the final Fleet search line should have positive checked and accepted counts and zero mismatches. With `-javaagent:ParallelSector.jar=fleet.properties`, hits count distances consumed directly and checked is zero by design. Returning to paced.properties disables the new module.
 
 The worker uses primitive position snapshots. It can supply center distances and a prediction for the first visibility gate. The game still calls its live sensor rules, selects targets and applies effects in order. See [worker details and results](docs/FLEET.md).
 
@@ -155,6 +184,6 @@ python tools/grids.py "$game\saves"
 python tools/verify.py $game --grids work/grids --chain --pack --campaign-benchmark --lookup-benchmark --mod-benchmark --steps 5000
 ```
 
-Omit --grids for synthetic inputs only. Use --jdk to specify another JDK root. Omit --pack and --mod-benchmark when the exact Roider, AoTD and Ashlib folders are absent. The --steps setting controls weather lifecycle test length, including each chain run. The runner intentionally injects failures in **Safety** only. A mismatch there is expected. It rejects unexpected validation discrepancies in the ordinary tests. The isolated dispatch fixture provides a clock, UI proxy and a constructor-free test entity because normal faction construction needs the complete game. None of that fixture code is in the production JAR.
+Omit --grids for synthetic inputs only. Use --jdk to specify another JDK root. Omit --pack and --mod-benchmark when the exact Roider, AoTD and Ashlib folders are absent. The --steps setting controls weather lifecycle test length, including each chain run. The runner intentionally injects failures in the **Safety** and **FleetSafety** fixtures. A mismatch there is expected. It rejects unexpected validation discrepancies in the ordinary tests. The isolated dispatch fixture provides a clock, UI proxy and a constructor-free test entity because normal faction construction needs the complete game. None of that fixture code is in the production JAR.
 
 The separate live benchmark source in tools/live is for a disposable, windowed workspace game copy only. It selects a test encounter or loads a copied save and exits that test JVM automatically. Never add Scenario.jar to a normal game profile. See the [live protocol](tools/live/README.md).

@@ -1,5 +1,36 @@
 # Compatibility and validation
 
+## Checks for 0.7.0 on Windows 11
+
+Java 28-beta+29 built the same agent twice on the Windows 11 test machine. The direct game trials used the same JAR with Starsector 0.98.5a-RC10. The [measurements](RELEASE7.md) distinguish the original and updated installations. The [launcher manifest](results/PackVersions.csv) lists the three version changes. Linux and Steam Deck were outside the 0.7.0 test scope.
+
+The first integration run passed 61 checks. The extended run added the optional mod and numerical benchmarks. All [91 named checks](results/Verification7.csv) passed, along with the launcher and evidence collection test. The test harness intentionally causes failures in the safety fixtures to check fallback behavior. Both runs used the same build. To repeat the extended run with the bundled JDK on PATH and the five grid files under work/grids, run
+
+```powershell
+python tools/verify.py D:\Starsector\Starsector --chain --pack --campaign-benchmark --lookup-benchmark --mod-benchmark --benchmark --steps 5000 --grids work/grids
+```
+
+* Weather validation compared 182,607,081 output cells across 3,105 cases, including five grid files extracted from local saves. The separate lifecycle fixtures completed 5,000 steps each.
+* The grid oracle compared 1,579,947 ordered object references across 8,000 queries. The Adaptive batch fixture also compared projectile sweeps, circular orbits, fleet distance lookups, proximity indices and commodity totals. The launcher identified 24 physical cores and eight fast cores in two performance classes. The selected weather pool had two threads.
+* The frame pacing fixtures exercised interruptions, negative arguments, elapsed-time arithmetic including timer wraparound, and a delayed failure of the native timing path. The batch fixtures required native timer initialization. There is no guarantee of uniform wakeup latency under load.
+* The launcher chain checks kept 37 Prepatcher applications in the main fixture and 16 in the campaign fixture. The live launcher still logged a shader transformation rollback and missing weapon warnings with the agent absent. The numerical checks apply to the instrumented calculations. They cannot establish that every script in the mod set behaves identically in every campaign.
+* Two linked save and reload cycles used the earlier configuration. The updated installation ran a normal and accelerated campaign, the generated dense system and a heavily modded battle. The [save checks](results/SaveContinuity.csv) cover clock continuation and the newly written slots. No late-game save was available. The generated encounter exercises large fleet counts without reproducing mature diplomacy and economics.
+
+The player configuration is `adaptive.properties`. The shadow configurations are for correctness checks only. The [scheduling notes](SCHEDULING.md) describe the conditions for accepting each result and falling back to the game.
+
+## Checks for 0.6.0
+
+Java 28-beta+29 on the active Windows installation saw 24 logical processors. All 59 verification cases passed with the RC10 engine and the copied launcher chain. Two builds of the agent produced the same SHA-256. The test command was `python tools/verify.py D:\Starsector\Starsector --chain --pack --grids work/grids --campaign-benchmark --lookup-benchmark --steps 5000` with the game's JDK first on PATH.
+
+* Each weather equivalence pass exercised 3,000 generated inputs plus 105 cases on five saved grids, comparing 182,607,081 output cells to the engine in an independent class loader. Saved grids also passed an encode and decode round trip. Two separate synthetic lifecycle tests ran 5,000 steps apiece.
+* The new batch fixture exercised separate current and distant orbit histories, a return to a previous group, stale radians and changed grid geometry. Both modes matched 1,133 eligible directions and 1,260 cell ranges. It also exercised custom map and set behavior, missing keys, present null values and interrupted waits. The mod fixture tests direct demand-source access.
+* The separate [campaign validation](results/BalancedShadowAudit.csv) and [combat validation](results/CombatShadowAudit.csv) used the same release JAR as the direct comparisons. See [worker counts](results/BatchWorkers.csv) for actual coverage. The campaign used the local mod pack and a copied save. The automated battle used the rendering agents without gameplay mods. Neither constitutes testing every modded battle or a long campaign.
+* Native timer support was exercised on Windows with the launcher's existing native access setting. Linux and Steam Deck were not tested. The optional timer falls back when unavailable.
+
+All 17 release comparison and validation sessions reached the end of their test state. Each of the eight campaign sessions logged the same Prepatcher rollback for `org/dark/shaders/util/TextureData`, including both controls with Parallel Sector absent. No other pipeline rollback appeared. No combat session logged a rollback. The existing shader warning remains unresolved. This work made no changes to the shader, other mods, or the original game installation.
+
+The validation profiles keep original results for shadowed numeric and collection paths. Some settings, including memory specialization and frame waits, execute directly even during validation. Use a disposable copy for compatibility testing. Fingerprint checks cannot anticipate changes made to a class later by another transformer.
+
 ## 0.5.0 checks
 
 On Windows with the installed Java 28 build and RC10 launcher chain, 55 checks passed with --chain --pack --grids work/grids --campaign-benchmark --lookup-benchmark --steps 2000. The five grids came from the available local campaigns. The existing engine and campaign fixtures still matched the sets of 37 and 16 Prepatcher applications respectively. The new fleet fixture runs separately. Two builds produced the same JAR.

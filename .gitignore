@@ -1,6 +1,9 @@
 /work/
 /build/
 /out/
+/dist/ParallelSector-*/
+__pycache__/
+*.pyc
 *.jfr
 *.log
 *.grid
