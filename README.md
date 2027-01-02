@@ -1,8 +1,30 @@
 # Parallel Sector 0.7.0
 
-Parallel Sector is a Java 28 performance agent for Starsector 0.98.5a-RC10 on Windows 11. The game thread still owns the simulation, callbacks and renderer. Workers perform selected numerical calculations while the game thread continues. A changed input or late result leaves the game on its usual calculation.
+Parallel Sector is a Java 28 performance agent for Starsector 0.98.5a-RC10 on Windows 11. It moves selected calculations to background workers while the game thread handles simulation updates, mod callbacks and rendering.
 
 **[Download Parallel Sector 0.7.0 for Windows](https://github.com/GaiusCassiusL/Starsector_Parallel-Sector/releases/download/v0.7.0/ParallelSector-0.7.0-player.zip)** · The player ZIP contains only `ParallelSector.jar` and `adaptive.properties`. The full archive adds source, tests, measurements and optional profiles.
+
+## How it works
+
+```mermaid
+flowchart LR
+    accTitle: How Parallel Sector uses background workers
+    accDescr: The game thread copies numeric inputs and keeps running. When it needs a result, it uses the worker's answer only if it is ready and the inputs still match. Otherwise it calculates the answer itself.
+    A["Game thread<br/>copies inputs"] --> B["Game thread<br/>keeps running"]
+    A --> C["Workers calculate<br/>in parallel"]
+    B --> D{"Result ready<br/>and inputs<br/>still match?"}
+    C -.-> D
+    D -->|Yes| E["Use worker result"]
+    D -->|No| F["Calculate on<br/>the game thread"]
+    classDef worker fill:#12483f,stroke:#6fe1c1,color:#ffffff
+    classDef local fill:#543618,stroke:#efbd82,color:#ffffff
+    class C,E worker
+    class F local
+```
+
+For example, a worker calculates fleet distances from copied positions. If either fleet moves or the result is late, the game thread calculates the distance immediately.
+
+## Performance
 
 **Normal campaign, 330-mod Windows setup** — after the latest pack update, Adaptive averaged **149.4 FPS**, up from **134.6 FPS** without Parallel Sector (+11.0%). Both pairs improved average FPS over 160-second windows. The mean 1% low rose from 21.0 to 21.9 FPS, with a decrease in the second pair. Main-thread CPU time fell from 7.27 to 6.46 ms per frame. Long economy stalls remain. A separate thread probe on the earlier configuration measured 97.7% of one CPU on the main thread and 1.34% on the agent workers combined.
 
