@@ -11,14 +11,15 @@ flowchart LR
     accTitle: How Parallel Sector uses background workers
     accDescr: The game thread copies numeric inputs and keeps running. When it needs a result, it uses the worker's answer only if it is ready and the inputs still match. Otherwise it calculates the answer itself.
     A["Game thread<br/>copies inputs"] --> B["Game thread<br/>keeps running"]
-    A --> C["Workers calculate<br/>in parallel"]
+    A --> C["Workers<br/>calculate"]
     B --> D{"Result ready<br/>and inputs<br/>still match?"}
     C -.-> D
-    D -->|Yes| E["Use worker result"]
-    D -->|No| F["Calculate on<br/>the game thread"]
+    D -->|Yes| E["Use result"]
+    D -->|No| F["Game thread<br/>calculates"]
+    F --> E
     classDef worker fill:#12483f,stroke:#6fe1c1,color:#ffffff
     classDef local fill:#543618,stroke:#efbd82,color:#ffffff
-    class C,E worker
+    class C worker
     class F local
 ```
 
