@@ -96,8 +96,14 @@ public class FleetSearchTest {
         Object job=field(field(null,"state"),"job");
         var done=job.getClass().getDeclaredField("done");
         done.setAccessible(true);
+        var published=job.getClass().getDeclaredField("ready");
+        published.setAccessible(true);
+        published.setInt(job,3);
         done.setBoolean(job,false);
         try {
+            FleetSearch.arm(list.get(2),observer);
+            require(FleetSearch.probe(vec[2],vec[0])==(float)oracle.invoke(null,vec[2],vec[0]));
+            FleetSearch.leave();
             FleetSearch.arm(list.get(3),observer);
             require(FleetSearch.probe(vec[3],vec[0])<0);
             FleetSearch.leave();
@@ -105,6 +111,7 @@ public class FleetSearchTest {
             require((long)field(field(null,"state"),"late")==1);
             require((long)field(field(null,"state"),"busy")==1);
         } finally {
+            published.setInt(job,vec.length);
             done.setBoolean(job,true);
         }
         if(args.length>0 && args[0].equals("fault")) {

@@ -10,8 +10,30 @@ import static java.lang.constant.ConstantDescs.*;
 public final class HotLoops {
     static final String MEMORY=Hooks.ROOT+"campaign/rules/Memory",VARIANT=Hooks.ROOT+"loading/specs/HullVariantSpec";
     static final ClassDesc HELPER=ClassDesc.of("parallelsector.HotLoops");
-    static boolean enabled;
-    static void configure(boolean on) {enabled=on;}
+    static boolean enabled,buffers;
+    static volatile boolean variantKnown,fleetKnown;
+    private static final ThreadLocal<ArrayList<?>> NEXT=new ThreadLocal<>();
+    private static final java.util.concurrent.atomic.LongAdder created=new java.util.concurrent.atomic.LongAdder(),
+        reused=new java.util.concurrent.atomic.LongAdder();
+    static void configure(boolean on,boolean reuse) {
+        enabled=on;
+        buffers=reuse;
+        if(reuse)Runtime.getRuntime().addShutdownHook(new Thread(()->Agent.log("Fleet buffers created="+created.sum()+
+            " reused="+reused.sum()),"PS fleet lists"));
+    }
+
+    // Each invocation of CampaignFleet.advance owns one local scratch reference.
+    // Offer it only to the immediately following, exact engine getAllMods method.
+    // Its first instructions allocate the result, before iteration or any callback.
+    public static ArrayList<?> offer(Object variant,ArrayList<?> previous) {
+        if(!buffers || !variantKnown || !fleetKnown || variant==null ||
+                variant.getClass().getClassLoader()!=HotLoops.class.getClassLoader() ||
+                !variant.getClass().getName().equals("com.fs.starfarer.loading.specs.HullVariantSpec")) return previous;
+        if(previous==null) {previous=new ArrayList<>();created.increment();}
+        else {previous.clear();reused.increment();}
+        NEXT.set(previous);
+        return previous;
+    }
 
     private static final Object ABSENT=new Object();
     public static String stringValue(LinkedHashMap<String,Object> data,String key) {
@@ -21,6 +43,15 @@ public final class HotLoops {
         return value==ABSENT ? null : value.toString();
     }
     public static ArrayList<?> mods(LinkedHashSet<?> set) {
+        if(buffers) {
+            ArrayList<?> offered=NEXT.get();
+            if(offered!=null) {
+                NEXT.set(null);
+                if(set!=null && set.getClass()==LinkedHashSet.class && set.size()<=4096)
+                    offered.ensureCapacity(set.size());
+                return offered;
+            }
+        }
         return set!=null && set.getClass()==LinkedHashSet.class && set.size()<=4096
             ? new ArrayList<>(set.size()) : new ArrayList<>();
     }
@@ -41,6 +72,31 @@ public final class HotLoops {
             } else builder.with(element);
         });
         if(sites[0]!=1) throw new IllegalStateException("Unexpected memory access");
+        return result;
+    }
+
+    static byte[] fleet(ClassFile cf,ClassModel model) {
+        int[] sites={0};
+        ClassDesc array=ClassDesc.of("java.util.ArrayList");
+        var result=cf.transformClass(model,ClassTransform.transformingMethodBodies(
+            m->m.methodName().equalsString("advance") && m.methodType().equalsString("(F)V"),
+            new CodeTransform() {
+                int slot;
+                public void atStart(CodeBuilder b) {
+                    slot=b.allocateLocal(TypeKind.REFERENCE);
+                    b.aconst_null().astore(slot);
+                }
+                public void accept(CodeBuilder b,CodeElement e) {
+                    if(e instanceof InvokeInstruction c && c.owner().asInternalName().equals(VARIANT)
+                            && c.name().equalsString("getAllMods") && c.type().equalsString("()Ljava/util/List;")) {
+                        sites[0]++;
+                        b.dup().aload(slot).invokestatic(HELPER,"offer",
+                            MethodTypeDesc.of(array,CD_Object,array)).astore(slot);
+                    }
+                    b.with(e);
+                }
+            }));
+        if(sites[0]!=1)throw new IllegalStateException("Unexpected fleet hull mod loop");
         return result;
     }
 

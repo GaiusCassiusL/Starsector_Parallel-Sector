@@ -13,11 +13,16 @@ final class CombatHooks {
     private static final String EDIT="(Ljava/lang/Object;L"+VEC+";FF)V",QUERY="(L"+VEC+";FF)Ljava/util/Iterator;";
 
     static byte[] scan(ClassFile cf,ClassModel model) {
-        int[] sites={0,0};
+        int[] sites={0,0,0};
         var result=cf.transformClass(model,ClassTransform.transformingMethodBodies(
             m->m.methodName().equalsString("o00000") && m.methodType().equalsString("(Lcom/fs/util/container/repo/ObjectRepository;F)V"),
             (b,e)->{
-                if(e instanceof InvokeInstruction i && i.owner().asInternalName().equals(SPACE) &&
+                if(e instanceof InvokeInstruction i && i.owner().asInternalName().equals(FleetViews.REPO)
+                        && i.name().equalsString("getList") && i.type().equalsString("(Ljava/lang/Class;)Ljava/util/List;")) {
+                    b.with(e);
+                    if(++sites[2]==1 && SweepBatch.enabled)b.dup().invokestatic(ClassDesc.of("parallelsector.SweepBatch"),
+                        "begin",MethodTypeDesc.of(CD_void,CD_List));
+                } else if(e instanceof InvokeInstruction i && i.owner().asInternalName().equals(SPACE) &&
                         i.name().equalsString("<init>") && i.type().equalsString("(FFFFF)V")) {
                     sites[0]++;
                     b.with(e).invokestatic(HELPER,"begin",MTD_void);
@@ -27,8 +32,39 @@ final class CombatHooks {
                     b.invokestatic(HELPER,"submit",MTD_void).with(e);
                 } else b.with(e);
             }));
-        if(!Arrays.equals(sites,new int[]{1,1}))throw new IllegalStateException("Unexpected collision sequence");
-        return result;
+        if(!Arrays.equals(sites,new int[]{1,1,2}))throw new IllegalStateException("Unexpected collision sequence");
+        return SweepBatch.enabled ? partition(cf,cf.parse(result)) : result;
+    }
+
+    // Three fresh local lists are appended into a fourth one. Preserve the exact
+    // shield / other / projectile order without three temporary toArray copies.
+    static byte[] partition(ClassFile cf,ClassModel model) {
+        int[] sites={0,0};
+        ClassDesc list=ClassDesc.of("java.util.ArrayList");
+        var bytes=cf.transformClass(model,ClassTransform.transformingMethodBodies(
+            m->m.methodName().equalsString("o00000") && m.methodType().equalsString("(Ljava/util/List;F)V"),
+            (b,e)->{
+                if(e instanceof InvokeInstruction i) {
+                    if(i.owner().asInternalName().equals("java/util/ArrayList") && i.name().equalsString("<init>") &&
+                            i.type().equalsString("()V") && ++sites[0]==4) {
+                        for(int slot=3;slot<=5;slot++) {
+                            b.aload(slot).invokeinterface(CD_List,"size",MethodTypeDesc.of(CD_int));
+                            if(slot!=3)b.iadd();
+                        }
+                        b.invokespecial(list,"<init>",MethodTypeDesc.of(CD_void,CD_int));
+                        return;
+                    }
+                    if(i.owner().asInternalName().equals("java/util/List") && i.name().equalsString("addAll")
+                            && i.type().equalsString("(Ljava/util/Collection;)Z") && sites[0]==4) {
+                        sites[1]++;
+                        b.invokestatic(HELPER,"append",MethodTypeDesc.of(CD_boolean,CD_List,CD_List));
+                        return;
+                    }
+                }
+                b.with(e);
+            }));
+        if(!Arrays.equals(sites,new int[]{4,3}))throw new IllegalStateException("Unknown body ordering");
+        return bytes;
     }
 
     static byte[] grid(ClassFile cf,ClassModel model) {

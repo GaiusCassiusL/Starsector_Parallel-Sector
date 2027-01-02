@@ -23,7 +23,7 @@ public class Build {
         Path jar = dist.resolve("ParallelSector.jar");
         try (var stream = new JarOutputStream(newOutputStream(jar)); var paths = walk(out)) {
             entry(stream, "META-INF/MANIFEST.MF", ("Manifest-Version: 1.0\r\nPremain-Class: parallelsector.Agent\r\n"+
-                "Main-Class: parallelsector.Report\r\nImplementation-Version: 0.6.0\r\n\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                "Main-Class: parallelsector.Report\r\nImplementation-Version: 0.7.0\r\n\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
             entry(stream, "rc10.tsv", readAllBytes(Path.of("rc10.tsv")));
             for (var p : paths.filter(Files::isRegularFile).sorted().toList())
                 entry(stream, out.relativize(p).toString().replace('\\','/'),readAllBytes(p));

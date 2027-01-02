@@ -52,14 +52,18 @@ final class PreciseWait {
         }
     }
 
-    boolean delay(long millis) throws InterruptedException {
+    void delay(long millis) throws InterruptedException {
         if(Thread.interrupted()) throw new InterruptedException();
         long start=System.nanoTime();
         try { once(millis); }
         catch(Throwable ex) {
             instance=null;
             Agent.log("Falling back to standard limiter waits: "+ex);
-            return false;
+            // A wait or handle close can fail after the deadline. Only pay
+            // for any time left on this request, then use the normal path
+            // on future frames.
+            finishFailedWait(start,millis,Thread::sleep);
+            return;
         }
         FramePacing.waitMinimum(start,millis*FramePacing.MS);
         long elapsed=System.nanoTime()-start;
@@ -67,6 +71,16 @@ final class PreciseWait {
         if(millis>1)multi.increment();
         nanos.add(elapsed);
         if(elapsed>6_000_000L)longWaits.increment();
-        return true;
+    }
+
+    interface Fallback { void sleep(long millis,int nanos) throws InterruptedException; }
+
+    static void finishFailedWait(long start,long millis,Fallback fallback) throws InterruptedException {
+        finishFailedWait(start,millis,System.nanoTime(),fallback);
+    }
+    static void finishFailedWait(long start,long millis,long now,Fallback fallback) throws InterruptedException {
+        if(Thread.interrupted())throw new InterruptedException();
+        long remaining=millis*FramePacing.MS-(now-start);
+        if(remaining>0)fallback.sleep(remaining/FramePacing.MS,(int)(remaining%FramePacing.MS));
     }
 }

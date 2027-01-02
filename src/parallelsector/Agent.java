@@ -30,6 +30,8 @@ public final class Agent {
             String workers = config.getProperty("workers","auto");
             int count = workers.equals("auto") ? Math.min(1, Math.max(0,(cpus-2)/2)) : Integer.parseInt(workers);
             if (count<0 || count>64) throw new IllegalArgumentException("workers must be auto or 0..64");
+            boolean adaptive=flag(config,"adaptiveScheduling",false);
+            if(adaptive) count=Topology.configure(cpus,workers.equals("auto"),count);
             String mode=config.getProperty("weather","off");
             String search=config.getProperty("fleetSearch","off");
             if(!Set.of("off","validate","parallel").contains(search)) throw new IllegalArgumentException("fleetSearch="+search);
@@ -55,11 +57,19 @@ public final class Agent {
             boolean timer=flag(config,"preciseTimer",false);
             if(timer && !pacing)throw new IllegalArgumentException("preciseTimer requires framePacing");
             boolean loops=flag(config,"campaignLoops",false);
+            boolean buffers=flag(config,"fleetBuffers",false);
+            if(buffers && !loops)throw new IllegalArgumentException("fleetBuffers requires campaignLoops");
             boolean direct=flag(config,"fastDemand",false);
             if(direct && sources.equals("off"))throw new IllegalArgumentException("fastDemand requires demandSources");
             String orbits=config.getProperty("orbitBatch","off");
             String combat=config.getProperty("combatBatch","off");
-            for(String batch:List.of(orbits,combat)) if(!Set.of("off","validate","parallel").contains(batch))
+            boolean sweeps=flag(config,"projectileSweeps",false);
+            if(sweeps && combat.equals("off"))throw new IllegalArgumentException("projectileSweeps requires combatBatch");
+            String proximity=config.getProperty("proximityBatch","off");
+            String marketBatch=config.getProperty("marketBatch","off");
+            if(!proximity.equals("off") && !proximity.equals(search))
+                throw new IllegalArgumentException("proximityBatch must match the enabled fleetSearch mode");
+            for(String batch:List.of(orbits,combat,proximity,marketBatch)) if(!Set.of("off","validate","parallel").contains(batch))
                 throw new IllegalArgumentException("Expected off, validate or parallel for batch options");
             int budget=Integer.parseInt(config.getProperty("pacingBudgetMs","20"));
             if(budget<1 || budget>64) throw new IllegalArgumentException("pacingBudgetMs must be 1..64");
@@ -79,7 +89,7 @@ public final class Agent {
                 throw new IllegalArgumentException("weatherLookahead requires weather=parallel or validate");
             scripts=flag(config,"scripts");
             queries=flag(config,"queries");
-            if(!loops && orbits.equals("off") && combat.equals("off") &&
+            if(!loops && proximity.equals("off") && marketBatch.equals("off") && orbits.equals("off") && combat.equals("off") &&
                 !record && search.equals("off") && mode.equals("off") && angles.equals("off") && grid.equals("off") && systems.equals("off")
                     && fleets.equals("off") && sources.equals("off") && markets.equals("off") && keys.equals("off") && ids.equals("off") && !entityDispatch && !pacing) return;
             try (var in = new BufferedReader(new InputStreamReader(Agent.class.getResourceAsStream("/rc10.tsv")))) {
@@ -96,10 +106,14 @@ public final class Agent {
             }
             dir=Files.createDirectories(Path.of(config.getProperty("output","parallel-sector"),
                 Instant.now().toString().replace(':','-')+"-"+ProcessHandle.current().pid()));
-            log("Parallel Sector 0.6.0 | Starsector 0.98.5a-RC10 | JDK "+Runtime.version()+" | logical="+cpus+" workers="+count+" weather="+mode+" profile="+record);
+            log("Parallel Sector 0.7.0 | Starsector 0.98.5a-RC10 | JDK "+Runtime.version()+" | logical="+cpus+" workers="+count+" weather="+mode+" profile="+record);
             if (record) {
                 try { Metrics.start(mib); profile=true; }
                 catch (Exception | LinkageError e) { log("Profiling unavailable: "+e); }
+            }
+            if(adaptive) {
+                log("Scheduling "+Topology.plan+" adaptive="+Topology.adaptive);
+                if(Topology.adaptive && !config.containsKey("fleetMin")) minFleets=Topology.plan.fleetThreshold();
             }
             Weather.configure(mode,count,threshold,ahead);
             FleetSearch.configure(search,count,minFleets);
@@ -114,10 +128,13 @@ public final class Agent {
             SystemIds.configure(ids);
             FramePacing.configure(pacing,budget);
             if(timer) PreciseWait.enable();
-            HotLoops.configure(loops);
+            HotLoops.configure(loops,buffers);
             DemandSources.direct=direct;
             OrbitBatch.configure(orbits,count);
             CombatBatch.configure(combat,count);
+            SweepBatch.configure(sweeps,count);
+            ProximityBatch.configure(proximity,count);
+            MarketBatch.configure(marketBatch,count);
             if(pacing) log("Adaptive frame pacing enabled");
             log("Relation keys="+keys+" entityDispatch="+entityDispatch+" systemIds="+ids);
             log("Weather lookahead="+ahead+" marketLists="+markets);
@@ -146,5 +163,3 @@ public final class Agent {
         } catch (Throwable ignored) { }
     }
 }
-
-

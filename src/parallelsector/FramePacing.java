@@ -42,7 +42,7 @@ public final class FramePacing {
             return;
         }
         PreciseWait timer=PreciseWait.instance;
-        if(timer!=null && timer.delay(millis)) return;
+        if(timer!=null) { timer.delay(millis); return; }
         if(millis!=1) {
             Thread.sleep(millis);
             return;

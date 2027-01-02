@@ -15,7 +15,8 @@ public class Trial {
     static final long duration=Long.getLong("ps.duration",55L);
     static final boolean vanilla=Boolean.getBoolean("ps.vanilla");
     static final boolean crossover=Boolean.getBoolean("ps.crossover");
-    static final long[] timestamps=direct==null ? null : new long[Math.toIntExact((duration+2)*1000)];
+    static final int extra=Integer.getInteger("ps.extraFleets",0);
+    static final long[] timestamps=direct==null ? null : new long[Math.toIntExact((duration+2)*(duration>600 ? 360 : 1000))];
     static final long[] cpu=direct==null?null:new long[timestamps.length];
     static final java.lang.management.ThreadMXBean mx=ManagementFactory.getThreadMXBean();
     static int frames;
@@ -78,6 +79,7 @@ public class Trial {
                     }
                 } else {
                     var sector=Global.getSector();
+                    if (frames==14 && extra!=0) addFleets(extra);
                     if (frames==15) sector.setPaused(false);
                     if (vanilla && !sector.isPaused() && frames>=16 && frames%15==1)
                         sector.getPlayerFleet().setMoveDestination(17000f,-12000f);
@@ -105,14 +107,40 @@ public class Trial {
                             " requested_ms="+d[1]+" actual_ns="+d[2]+" over5="+d[3]+" max_ns="+d[4]);
                     }
                     log("end "+name+" frames="+frames);
-                    if (direct!=null) writeTimes();
                     if (name.equals("CampaignState") && Boolean.getBoolean("ps.save")) {
                         try (var scope=new ContinueSlot()) { save(state); }
                     }
+                    if (direct!=null) writeTimes();
                     System.exit(0);
                 }
             }
         } catch(Throwable e) {failed=true;log("failed");e.printStackTrace();System.exit(2);}
+    }
+    // Stress fixture only. Use the copied sector and never persist this scenario.
+    static void addFleets(int n) throws Exception {
+        if(n<1 || n>256 || vanilla || Boolean.getBoolean("ps.save") || System.getProperty("ps.load")==null)
+            throw new IllegalArgumentException("Expected a disposable stress trial");
+        saves();
+        var sector=Global.getSector();
+        var location=sector.getCurrentLocation();
+        var player=sector.getPlayerFleet();
+        var center=player.getLocation();
+        int before=location.getFleets().size();
+        for(int i=0;i<n;i++) {
+            var f=com.fs.starfarer.api.impl.campaign.fleets.FleetFactoryV3.createEmptyFleet("independent","patrolMedium",null);
+            f.setName("Parallel Sector test "+i);
+            for(String variant:List.of("eagle_Assault","condor_Attack","hammerhead_Balanced","hammerhead_Balanced"))
+                f.getFleetData().addFleetMember(variant).getRepairTracker().setCR(0.7f);
+            f.getFleetData().syncIfNeeded();
+            f.getCargo().addSupplies(300);
+            f.getCargo().addFuel(300);
+            f.getCargo().addCrew(600);
+            location.addEntity(f);
+            double a=i*2.399963229728653, r=1400+140*Math.sqrt(i);
+            f.setLocation(center.x+(float)(Math.cos(a)*r),center.y+(float)(Math.sin(a)*r));
+            f.addAssignment(com.fs.starfarer.api.campaign.FleetAssignment.ORBIT_PASSIVE,player,40f);
+        }
+        log("added stress fleets="+n+" ships="+(n*4)+" initial="+before);
     }
     // Test JVM only. Alternate the specified campaign helpers in one warmed session.
     // Never re-enable a module after an unexpected failure or mismatch.

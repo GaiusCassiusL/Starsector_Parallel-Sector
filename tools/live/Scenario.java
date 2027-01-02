@@ -13,6 +13,14 @@ import static java.lang.constant.ConstantDescs.*;
 // Test-only. Observe the agent's frame marker on the simulation thread.
 public class Scenario implements ClassFileTransformer {
     static final Set<String> inspected=Set.of("com/fs/starfarer/campaign/StarSystem",
+        "com/fs/starfarer/campaign/econ/reach/CommodityMarketData",
+        "com/fs/starfarer/campaign/econ/reach/CommodityMarketData$o",
+        "com/fs/starfarer/campaign/econ/CommodityOnMarket",
+        "com/fs/starfarer/campaign/FactionManager$Relation",
+        "com/fs/starfarer/api/campaign/RepLevel",
+        "com/fs/starfarer/combat/entities/Missile","com/fs/starfarer/combat/entities/Ship",
+        "com/fs/starfarer/combat/CombatEngine",
+        "com/fs/starfarer/campaign/ai/TacticalModule",
         "com/genir/renderer/overrides/Sync",
         "com/fs/starfarer/combat/E/A","com/fs/starfarer/combat/E/G","com/fs/starfarer/combat/entities/BallisticProjectile",
         "com/fs/starfarer/combat/entities/BaseEntity","com/fs/starfarer/combat/entities/MovingRay",

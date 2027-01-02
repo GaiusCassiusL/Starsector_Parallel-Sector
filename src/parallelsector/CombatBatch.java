@@ -1,6 +1,8 @@
 package parallelsector;
 
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -22,6 +24,7 @@ public final class CombatBatch {
         final int[] table=new int[CAP*2];
         int n,ox,oy,mask;
         float cell;
+        boolean sweep;
         static int hash(float x,float y) {
             int a=Float.floatToRawIntBits(x)*0x9e3779b9+Integer.rotateLeft(Float.floatToRawIntBits(y),11);
             a^=a>>>16;
@@ -31,6 +34,13 @@ public final class CombatBatch {
             mask=Integer.highestOneBit(Math.max(1,n*2-1))*2-1;
             Arrays.fill(table,0,mask+1,0);
             for(int i=0;i<n;i++) {
+                if(sweep) {
+                    float ax=x[i],ay=y[i],bx=width[i],by=height[i];
+                    x[i]=(ax+bx)*0.5f;y[i]=(ay+by)*0.5f;
+                    width[i]=Math.abs(ax-bx);height[i]=Math.abs(ay-by);
+                    if(!Float.isFinite(x[i]) || !Float.isFinite(y[i]) ||
+                            !Float.isFinite(width[i]) || !Float.isFinite(height[i]))continue;
+                }
                 left[i]=(int)(ox+(x[i]-width[i]/2f)/cell);
                 right[i]=(int)(ox+(x[i]+width[i]/2f)/cell);
                 bottom[i]=(int)(oy+(y[i]-height[i]/2f)/cell);
@@ -57,6 +67,7 @@ public final class CombatBatch {
     private static final class State {
         final Job job=new Job();
         boolean gathering,current;
+        int last=-1;
         long issued,late,hits,checks,errors,changed,skipped,objects,queries,removals;
     }
     static void configure(String mode,int workers) {
@@ -74,6 +85,7 @@ public final class CombatBatch {
         if(owner.get()!=t && !owner.compareAndSet(null,t))return;
         State s=state;
         s.gathering=s.current=false;
+        s.last=-1;
         if(!s.job.done) {s.skipped++;return;}
         if(s.job.failure!=null) {enabled=false;return;}
         s.job.n=0;
@@ -84,36 +96,64 @@ public final class CombatBatch {
         Job j=state.job;
         if(j.n==CAP || !(cell>0) || !Float.isFinite(cell) || !Float.isFinite(x) || !Float.isFinite(y)
                 || !Float.isFinite(w) || !Float.isFinite(h))return;
-        if(j.n==0) {j.ox=ox;j.oy=oy;j.cell=cell;}
+        if(j.n==0) {j.ox=ox;j.oy=oy;j.cell=cell;SweepBatch.grid(ox,oy,cell);}
         if(j.ox!=ox || j.oy!=oy || j.cell!=cell)return;
         int i=j.n++;
         j.x[i]=x; j.y[i]=y; j.width[i]=w; j.height[i]=h;
+    }
+    public static boolean append(List<Object> dest,List<?> source) {
+        if(!enabled || dest==source || dest.getClass()!=ArrayList.class || source.getClass()!=ArrayList.class)
+            return dest.addAll(source);
+        int n=source.size();
+        if(validate) {
+            int before=dest.size();
+            boolean result=dest.addAll(source);
+            boolean ok=result==(n>0) && dest.size()==before+n;
+            for(int i=0;ok && i<n;i++)ok=dest.get(before+i)==source.get(i);
+            if(!ok) {
+                enabled=false;state.errors++;
+                Agent.log("Body order mismatch. Disabled combat worker.");
+            }
+            return result;
+        }
+        for(int i=0;i<n;i++)dest.add(source.get(i));
+        return n!=0;
     }
     public static void submit() {
         if(!enabled || owner.get()!=Thread.currentThread() || !state.gathering)return;
         State s=state;
         s.gathering=false;
-        if(s.job.n<32) {s.skipped++;return;}
+        if(s.job.n<(Topology.adaptive?Topology.plan.minProjectiles():32)) {s.skipped++;return;}
         s.current=worker.offer(s.job);
         if(s.current) {s.issued++; s.objects+=s.job.n;}
     }
     public static int lookup(float x,float y,float w,float h,int ox,int oy,float cell,boolean removal) {
-        if(!enabled || owner.get()!=Thread.currentThread() || !state.current)return -1;
+        if(!enabled || owner.get()!=Thread.currentThread())return -1;
+        if(SweepBatch.enabled && !removal && w!=h) {
+            int ray=SweepBatch.lookup(x,y,w,h,ox,oy,cell);
+            if(ray>=0)return ray;
+        }
+        if(!state.current)return -1;
         State s=state;
         Job j=s.job;
         if(ox!=j.ox || oy!=j.oy || cell!=j.cell)return -1;
         if(!j.done) {s.late++;return -1;}
         if(j.failure!=null) {enabled=false;return -1;}
-        int i=j.find(x,y,w,h);
+        // A body removal and the following query usually share bounds. Check all
+        // operands again in case a callback has moved or resized it.
+        int i=s.last;
+        if(i<0 || j.x[i]!=x || j.y[i]!=y || j.width[i]!=w || j.height[i]!=h)i=j.find(x,y,w,h);
+        s.last=i;
         if(i<0) {s.changed++;return -1;}
         s.hits++;
         if(removal)s.removals++; else s.queries++;
         return i;
     }
-    public static int left(int i) {return state.job.left[i];}
-    public static int bottom(int i) {return state.job.bottom[i];}
-    public static int right(int i) {return state.job.right[i];}
-    public static int top(int i) {return state.job.top[i];}
+    private static Job job(int i) {return i<CAP?state.job:SweepBatch.job();}
+    public static int left(int i) {return job(i).left[i&(CAP-1)];}
+    public static int bottom(int i) {return job(i).bottom[i&(CAP-1)];}
+    public static int right(int i) {return job(i).right[i&(CAP-1)];}
+    public static int top(int i) {return job(i).top[i&(CAP-1)];}
     public static void check(int i,int l,int b,int r,int t) {
         if(i<0)return;
         state.checks++;

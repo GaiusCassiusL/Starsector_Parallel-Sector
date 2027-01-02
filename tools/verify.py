@@ -176,16 +176,26 @@ def chain():
                     "Verified com/fs/starfarer/campaign/CampaignEngine", "Verified com/fs/starfarer/api/impl/campaign/terrain/HyperspaceAutomaton")):
                 raise RuntimeError("Unexpected campaign defaults")
     if args.pack:
-        for profile in ("balanced-shadow","balanced"):
-            text=execute("batches-"+profile,[*opens,"--enable-native-access=ALL-UNNAMED",
+        for profile in ("balanced-shadow","balanced","adaptive-shadow","adaptive"):
+            text=execute("batches-"+profile,[*opens,"--enable-native-access=ALL-UNNAMED","-Dps.requireTimer=true",
                 "-Djava.library.path=../mikohime/windows",*agents,*option(profile),
                 "-javaagent:../"+spp+"/agent/StarsectorPrepatcherAgent.jar",
                 "-Dcom.fs.starfarer.settings.paths.mods=../mods","-Dcom.fs.starfarer.settings.paths.saves=../saves",
                 "-Dcom.fs.starfarer.settings.paths.logs=.","-cp",classpath,"BatchTest"],dest)
-            if "Batch predictions OK" not in text or not all("Verified com/fs/starfarer/"+n in text
+            if "Native timer verified" not in text or "Batch predictions OK" not in text or not all("Verified com/fs/starfarer/"+n in text
                     for n in ("campaign/rules/Memory","loading/specs/HullVariantSpec","campaign/CircularOrbit",
                               "campaign/CampaignEngine","prototype/Utils","combat/E/G","combat/E/A")):
                 raise RuntimeError("Incomplete batch checks")
+            if profile.startswith("adaptive") and not all(s in text for s in (
+                    "Sweep predictions OK","Adaptive predictions OK","Verified com/fs/starfarer/campaign/ai/TacticalModule",
+                    "APPLIED fleetEncounterGeometry to com/fs/starfarer/campaign/BaseLocation",
+                    "Verified com/fs/starfarer/campaign/econ/reach/CommodityMarketData$o",
+                    "detected=true", "adaptive=true")):
+                raise RuntimeError("Incomplete adaptive checks")
+            if profile=="adaptive" and not all(s in text for s in ("Fleet loop snapshots OK",
+                    "Verified com/fs/starfarer/campaign/fleet/CampaignFleet",
+                    "APPLIED fleetSensorSelection to com/fs/starfarer/campaign/fleet/CampaignFleet")):
+                raise RuntimeError("Missing fleet buffer checks")
         for mode in ("fleet-shadow","fleet","fault"):
             profile="fleet-shadow" if mode=="fault" else mode
             label="FleetSafety" if mode=="fault" else "search-"+mode
@@ -348,4 +358,3 @@ if args.benchmark:
     table("GridBench",["original","grid"],r"^(objects,|\d+,)",[[]]*3,["0","1","2"])
     table("AnglesTest",["original","angles"],r"^(method|normalizeAngle|getAngleDiff|getCurrMaxAt),",[[]]*3,["0","1","2"])
 print("All checks passed:",out)
-

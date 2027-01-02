@@ -7,14 +7,15 @@ import java.util.concurrent.atomic.LongAdder;
 public final class RelationKeys {
     static volatile boolean enabled;
     static boolean validate;
-    private static final int SIZE=4096;
+    private static int size=4096;
     private static final class Table {
-        final String[] first=new String[SIZE],second=new String[SIZE],texts=new String[SIZE];
+        final String[] first=new String[size],second=new String[size],texts=new String[size];
     }
     private static final ThreadLocal<Table> LOCAL=ThreadLocal.withInitial(Table::new);
     private static final LongAdder hits=new LongAdder(),checks=new LongAdder(),failures=new LongAdder();
 
     static void configure(String mode) {
+        size=Topology.adaptive?32768:4096;
         enabled=!mode.equals("off");
         validate=mode.equals("validate");
         if(validate) Runtime.getRuntime().addShutdownHook(new Thread(()->Agent.log(
@@ -26,7 +27,7 @@ public final class RelationKeys {
         if(!enabled || map==null || (map.getClass()!=HashMap.class && map.getClass()!=LinkedHashMap.class)
                 || a.length()>128 || b.length()>128) return null;
         int h=31*a.hashCode()+b.hashCode();
-        int i=(h^(h>>>16)) & (SIZE-1);
+        int i=(h^(h>>>16)) & (size-1);
         Table keys=LOCAL.get();
         String first=keys.first[i];
         if(a.equals(first) && b.equals(keys.second[i])) {

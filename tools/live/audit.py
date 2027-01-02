@@ -34,7 +34,7 @@ def audit(core,evidence,group,start,stop,reference):
     for stem in ("frames.csv","gc.log"):
         if digest(core/(label+"-"+stem))!=digest(evidence/label/stem):
             raise ValueError("Measurement copy does not match "+label)
-    if messages and profile in ("balanced","balanced-shadow","combat","combat-shadow","timer"):
+    if messages and (label.startswith("r7-") or profile in ("balanced","balanced-shadow","combat","combat-shadow","timer")):
         if (evidence/label/"agent.log").read_text(encoding="utf-8").splitlines()!=messages:
             raise ValueError("Agent log does not match "+label)
     if bool(messages)==control or re.search(r"Skipped|Skip unknown|disabled|mismatches=[1-9]|profile=true|Startup skipped|fallback=[1-9]",status):
@@ -55,6 +55,8 @@ def audit(core,evidence,group,start,stop,reference):
         jar=digest(core/(label+".jar"))
         config=digest(core/(label+".properties"))
         role="previous" if profile=="previous" else "agent"
+        if jar=="1bf0cd5a775087815fafc36e49490284e653b33ac3a8e6df3fdda65a76478266":
+            role="legacy6"
         if reference.get("batchComparison") and profile=="paced":
             if jar!="2492d3f5c3109d15367000d5aff81dbd22617859148962858f040ebab384670f":
                 raise ValueError("Expected archived 0.5.0 paced for "+label)
@@ -74,11 +76,22 @@ def audit(core,evidence,group,start,stop,reference):
                  "relationKeys":"campaign/FactionManager","entityDispatch":"campaign/BaseCampaignEntity",
                  "systemIds":"campaign/StarSystem",
                  "fleetSearch":"campaign/ai/TacticalModule",
+                 "fleetBuffers":"campaign/fleet/CampaignFleet",
+                 "marketBatch":"campaign/econ/reach/CommodityMarketData$o",
                  "framePacing":"com/genir/renderer/overrides/Sync",
                  "roider":"roiderUnion/hullmods/PhasenetTowScriptAdder","fleetViews":"com/fs/util/container/repo/ObjectRepository",
                  "demandSources":"data/kaysaar/aotd/tot/events/AoTDTradeDemandEvent"}
         expected={name if key in ("framePacing","roider","fleetViews","demandSources") else "com/fs/starfarer/"+name
                   for key,name in targets.items() if settings.get(key,"off") not in ("off","false")}
+        if settings.get("adaptiveScheduling")=="true" and "detected=true] adaptive=true" not in status:
+            raise ValueError("Topology detection "+label)
+        if settings.get("marketBatch","off")!="off" and campaign:
+            if not re.search(r"Market batches=[1-9]\d* .* hostile=[1-9]\d* ",status):
+                raise ValueError("No market work "+label)
+            if settings.get("marketBatch")=="validate" and not re.search(r"Market batches=.* checked=[1-9]\d* ",status):
+                raise ValueError("Missing market comparisons "+label)
+        if settings.get("projectileSweeps")=="true" and not campaign and "Sweep batches=" not in status:
+            raise ValueError("Missing projectile sweep statistics "+label)
         if settings.get("fleetSearch","off")!="off":
             expected.add("com/fs/starfarer/campaign/BaseCampaignEntity")
             if campaign and not re.search(r"Fleet search submitted=[1-9]\d* .* hits=[1-9]\d* checked=\d+ accepted=[1-9]\d* ",status):
@@ -113,13 +126,13 @@ if __name__=="__main__":
     args=parser.parse_args()
     ref={"fleetComparison":any(g.endswith(("=fleet","=fleet-shadow")) for g in args.groups)}
     ref["batchComparison"]=any(g.endswith(("=balanced","=balanced-shadow")) for g in args.groups)
-    if any(g.endswith(("=balanced","=balanced-shadow","=combat","=combat-shadow","=timer")) for g in args.groups):
+    if any(g.startswith("r7-") for g in args.groups) or any(g.endswith(("=balanced","=balanced-shadow","=combat","=combat-shadow","=timer")) for g in args.groups):
         ref["agent"]=digest(Path(__file__).resolve().parents[2]/"dist"/"ParallelSector.jar")
     rows=[audit(args.core,args.evidence,g,args.start,args.stop,ref) for g in args.groups]
-    shadow_only=len(rows)==1 and rows[0][1] in ("balanced-shadow","combat-shadow")
+    shadow_only=len(rows)==1 and rows[0][1] in ("balanced-shadow","combat-shadow","adaptive-shadow","sweep-shadow")
     if (len({r[0] for r in rows})!=len(rows) or not any(r[2] and r[2]==ref.get("agent") for r in rows) or
-        not (shadow_only or any(r[1]=="original" for r in rows) or ref.get("previous") or ref.get("legacy4") or ref.get("legacy5")) or
-        ref.get("agent") in (ref.get("previous"),ref.get("legacy4"),ref.get("legacy5"))):
+        not (shadow_only or any(r[1]=="original" for r in rows) or ref.get("previous") or ref.get("legacy4") or ref.get("legacy5") or ref.get("legacy6")) or
+        ref.get("agent") in (ref.get("previous"),ref.get("legacy4"),ref.get("legacy5"),ref.get("legacy6"))):
         raise ValueError("Expected distinct controls and candidates")
     with args.output.open("w",newline="",encoding="utf-8") as f:
         writer=csv.writer(f)

@@ -1,0 +1,4 @@
+trial,loaded_preceding_save,observed_clock_advance,gap_since_last_observation,new_campaign_bytes,preference_restores
+r7-slot1,False,344018000,,25278351,2
+r7-slot2,True,345665000,24648000,25362772,2
+r7-slot3,True,355793000,18501000,,1

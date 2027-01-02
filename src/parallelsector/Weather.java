@@ -115,6 +115,7 @@ public final class Weather {
             w.last=++clock;
             w.owner=new java.lang.ref.WeakReference<>(cells);
             w.job.ready=false;
+            w.job.attempts=w.job.accepted=w.job.cooldown=w.job.penalty=0;
             return w.job;
         }
     }
@@ -126,7 +127,7 @@ public final class Weather {
         int[] before=new int[0];
         volatile boolean running;
         boolean ready;
-        int attempts,accepted,cooldown;
+        int attempts,accepted,cooldown,penalty;
         @Override public void run() {
             long started=System.nanoTime();
             try {
@@ -170,12 +171,18 @@ public final class Weather {
             ready=false;
             // Keep scheduling overhead bounded when columns jump between grids
             // or the worker cannot keep up. Periodically sample again.
-            if(attempts>=64) {
-                boolean unproductive=accepted<16;
+            if(attempts>=(Topology.adaptive?16:64)) {
+                boolean unproductive=accepted<(Topology.adaptive?8:16);
                 attempts=accepted=0;
-                if(unproductive) {cooldown=512;return;}
+                if(unproductive) {
+                    cooldown=Topology.adaptive ? 128<<penalty : 512;
+                    penalty=Math.min(5,penalty+1);
+                    return;
+                }
+                penalty=0;
             }
-            int n=Math.min(cells.length-start,Math.min(65536/height,Math.max(16,6*width)));
+            int horizon=Topology.adaptive ? Math.max(4,Topology.plan.maxStrip()*width) : Math.max(16,6*width);
+            int n=Math.min(cells.length-start,Math.min(65536/height,horizon));
             if(n<width || busy.get() || preparing.get() || !tile.capture(cells,next,start,start+n)) return;
             int size=height*n;
             if(before.length<size) before=new int[size];
@@ -308,4 +315,3 @@ public final class Weather {
         }
     }
 }
-
